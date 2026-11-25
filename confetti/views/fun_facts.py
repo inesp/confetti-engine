@@ -118,6 +118,23 @@ def _invited_fact(facts_input: FactInput) -> FunFact | None:
     return FunFact("💌", f"Invited {times}", f"{_join_names(inviters)} asked you to submit")
 
 
+def _keynote_fact(facts_input: FactInput) -> FunFact | None:
+    keynotes = [
+        (year_entry.conference_start, year, conference.name)
+        for conference, year, year_entry in _year_entries(facts_input.conferences)
+        for talk in year_entry.talks
+        if talk.status == TalkStatus.accepted and talk.keynote
+    ]
+    if not keynotes:
+        return None
+    if len(keynotes) == 1:
+        start, year, name = keynotes[0]
+        when = start.strftime("%B %Y") if start else str(year)
+        return FunFact("🌟", "1st keynote", f"{name}, {when}")
+    names = [name for _, _, name in sorted(keynotes, key=lambda keynote: (keynote[1], keynote[2]))]
+    return FunFact("🌟", f"{len(keynotes)} keynotes", f"{_join_names(names)} gave you the opening")
+
+
 def _had_you_back_fact(facts_input: FactInput) -> FunFact | None:
     years_on_stage: dict[str, set[int]] = {}
     for stage in _stages(facts_input.conferences):
@@ -309,6 +326,7 @@ def _out_of_pocket_fact(facts_input: FactInput) -> FunFact | None:
 
 
 FACT_BUILDERS: list[Callable[[FactInput], FunFact | None]] = [
+    _keynote_fact,
     _countries_fact,
     _submissions_fact,
     _still_waiting_fact,

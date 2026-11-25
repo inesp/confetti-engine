@@ -152,3 +152,21 @@ def test_build_fun_facts_with_no_stages_is_empty():
     result = build_fun_facts(conferences, TALKS, TODAY)
 
     assert result == []
+
+
+def test_build_fun_facts_shows_first_keynote():
+    keynote_year = YearEntry(
+        conference_start=date(2026, 3, 9),
+        talks=[TalkEntry(talk="kites", status=TalkStatus.accepted, title="Title kites", keynote=True)],
+    )
+    conferences = [_conf("Lantern Days", "Lucerne", "Switzerland", {2026: keynote_year})]
+
+    result = build_fun_facts(conferences, TALKS, TODAY)
+
+    assert result == [
+        FunFact("🌟", "1st keynote", "Lantern Days, March 2026", "rose"),
+        FunFact("🌍", "1 country", "1 stage in 1 city", "amber"),
+        FunFact("📮", "1 conference", "submitted to, and 1 said yes", "sky"),
+        FunFact("🎤", "Lucerne", "your first stage, Lantern Days, March 2026", "violet"),
+        FunFact("✈️", "Lucerne", "your next stage, Lantern Days, in 170 days", "emerald"),
+    ]
