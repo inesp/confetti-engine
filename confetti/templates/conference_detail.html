@@ -91,7 +91,7 @@
   {% if year_entry %}
   <div class="mt-3 flex gap-6 text-gray-600">
     {% if year_entry.conference_start %}
-    <span>{{ year_entry.conference_start.strftime('%d %b %Y') }}{% if year_entry.conference_end %} - {{ year_entry.conference_end.strftime('%d %b %Y') }}{% endif %}</span>
+    <span class="font-semibold">{{ year_entry.conference_start.strftime('%a %d %b %Y') }}{% if year_entry.conference_end and year_entry.conference_end != year_entry.conference_start %} - {{ year_entry.conference_end.strftime('%a %d %b %Y') }}{% endif %}</span>
     {% endif %}
     {% if year_entry.cfp_open or year_entry.cfp_close %}
     {% set cfp_days_left = (year_entry.cfp_close - today).days if year_entry.cfp_close else none %}
@@ -268,7 +268,7 @@
     <div class="flex items-center gap-3">
       <span class="font-medium text-gray-700">{{ other_year }}</span>
       {% if other_entry.conference_start %}
-      <span class="text-gray-400">{{ other_entry.conference_start.strftime('%d %b') }}{% if other_entry.conference_end %} - {{ other_entry.conference_end.strftime('%d %b') }}{% endif %}</span>
+      <span class="text-gray-400">{{ other_entry.conference_start.strftime('%a %d %b') }}{% if other_entry.conference_end and other_entry.conference_end != other_entry.conference_start %} - {{ other_entry.conference_end.strftime('%a %d %b') }}{% endif %}</span>
       {% endif %}
       {% if other_entry.vacation_days %}<span class="text-gray-400">{{ other_entry.vacation_days }} vacation day{{ 's' if other_entry.vacation_days != 1 }}</span>{% endif %}
       {% if other_entry.money and other_entry.money.total > 0 %}
