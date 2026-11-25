@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "components/keynote_badge.html" import keynote_badge %}
 {% from "components/difficulty.html" import difficulty_icon, size_icon %}
 {% from "components/conf_tooltip.html" import conf_tooltip, hover_popup %}
 {% from "components/money.html" import money, eur %}
@@ -102,7 +103,7 @@
             {% if accepted_talks %}
             <div class="mt-2 pt-2 border-t border-green-200">
               {% for t in accepted_talks %}
-              <div class="{% if is_future %}text-gray-400{% else %}text-gray-600{% endif %}">{{ t.title or t.talk }}</div>
+              <div class="{% if is_future %}text-gray-400{% else %}text-gray-600{% endif %}">{{ t.title or t.talk }}{% if t.keynote %} {{ keynote_badge() }}{% endif %}</div>
               {% endfor %}
             </div>
             {% endif %}
@@ -243,7 +244,7 @@
             {% else %}bg-gray-300{% endif %}
           "></div>
           <span class="text-gray-500 w-10 flex-shrink-0">{{ sub.year }}</span>
-          <span class="text-gray-700 flex-grow">{{ sub.conf_name }}&nbsp;<span class="text-gray-400">{{ sub.country_code }}</span></span>
+          <span class="text-gray-700 flex-grow">{{ sub.conf_name }}&nbsp;<span class="text-gray-400">{{ sub.country_code }}</span>{% if sub.keynote %} {{ keynote_badge() }}{% endif %}</span>
           {% if sub.title %}
           <span class="text-gray-400 text-xs italic ml-2 truncate max-w-xs" title="{{ sub.title }}">as "{{ sub.title }}"</span>
           {% endif %}

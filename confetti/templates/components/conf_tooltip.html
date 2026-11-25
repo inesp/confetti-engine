@@ -72,6 +72,14 @@
     <div class="text-gray-400">📅 Conference</div>
     <div class="text-gray-900">{{ conf_start.strftime('%d. %b') }}{% if conf_end and conf_end != conf_start %} – {{ conf_end.strftime('%d. %b') }}{% endif %} {{ conf_start.year }}</div>
     {% endif %}
+    {% set keynote_year = conf_start.year if conf_start else (ne.edition_year if ne else none) %}
+    {% set keynote_entry = conf.years.get(keynote_year) if keynote_year else none %}
+    {% if keynote_entry and keynote_entry.has_keynote %}
+    {% for talk in keynote_entry.talks if talk.keynote %}
+    <div class="text-gray-400">🎤 Keynote</div>
+    <div class="text-amber-800 font-serif italic">{{ talk.title or talk.talk }}</div>
+    {% endfor %}
+    {% endif %}
     {% set travel_entry = conf.years.get(ne.edition_year) if ne and ne.edition_year else none %}
     {% if travel_entry and travel_entry.status == 'accepted' %}
     {% for item, booking in travel_entry.bookings.items() %}

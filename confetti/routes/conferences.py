@@ -34,6 +34,7 @@ from confetti.yaml.yaml_updater import update_cost
 from confetti.yaml.yaml_updater import update_skip
 from confetti.yaml.yaml_updater import update_year_skip
 from confetti.yaml.yaml_updater import add_talk
+from confetti.yaml.yaml_updater import update_talk_keynote
 from confetti.yaml.yaml_updater import update_talk_status
 from confetti.yaml.yaml_updater import update_talk_time
 from confetti.yaml.yaml_updater import update_talk_title
@@ -131,6 +132,20 @@ def update_talk_title_route(conf_name: str) -> werkzeug.Response:
     conf = next((c for c in conferences if c.name == conf_name), None)
     if conf:
         update_talk_title(conf, year, talk_id, title)
+
+    return redirect(url_for("conferences.detail", conf_name=conf_name))
+
+
+@conferences_bp.route("/conferences/<conf_name>/update-talk-keynote", methods=["POST"])
+def update_talk_keynote_route(conf_name: str) -> werkzeug.Response:
+    year = int(request.form["year"])
+    talk_id = request.form["talk_id"]
+    keynote = request.form.get("keynote") == "true"
+
+    conferences, _ = load_and_validate_conferences()
+    conf = next((c for c in conferences if c.name == conf_name), None)
+    if conf:
+        update_talk_keynote(conf, year, talk_id, keynote)
 
     return redirect(url_for("conferences.detail", conf_name=conf_name))
 

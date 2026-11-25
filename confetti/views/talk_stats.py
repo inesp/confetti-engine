@@ -16,6 +16,7 @@ class TalkSubmission:
     title: str | None
     conf_date: date | None = None
     country_code: str = ""
+    keynote: bool = False
 
 
 @dataclass
@@ -86,6 +87,7 @@ def build_talk_stats(conferences: list[Conference], talks: list[Talk]) -> list[T
                         title=talk_entry.title,
                         conf_date=entry.conference_start,
                         country_code=conf.country_code,
+                        keynote=talk_entry.keynote,
                     )
                 )
 

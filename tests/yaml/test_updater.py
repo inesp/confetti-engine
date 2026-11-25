@@ -12,6 +12,7 @@ from confetti.yaml.yaml_updater import (
     update_difficulty,
     update_favorite,
     update_skip,
+    update_talk_keynote,
     update_talk_title,
     update_travel,
     update_year_skip,
@@ -142,6 +143,21 @@ def test_update_talk_title_edits_existing_talk(tmp_path, monkeypatch):
     update_talk_title(conf, 2026, "impacts", "New Title")
     result = _reload(tmp_path)["years"][2026]["talks"][0]
     assert result["title"] == "New Title"
+
+
+def test_update_talk_keynote_marks_talk(tmp_path, monkeypatch):
+    conf = _conf(tmp_path, monkeypatch)
+    update_talk_keynote(conf, 2026, "impacts", True)
+    result = _reload(tmp_path)["years"][2026]["talks"][0]
+    assert result == {"talk": "impacts", "status": "submitted", "title": "Old Title", "keynote": True}
+
+
+def test_update_talk_keynote_unmark_drops_key(tmp_path, monkeypatch):
+    conf = _conf(tmp_path, monkeypatch)
+    update_talk_keynote(conf, 2026, "impacts", True)
+    update_talk_keynote(conf, 2026, "impacts", False)
+    result = _reload(tmp_path)["years"][2026]["talks"][0]
+    assert result == {"talk": "impacts", "status": "submitted", "title": "Old Title"}
 
 
 def test_add_talk_appends_submission(tmp_path, monkeypatch):

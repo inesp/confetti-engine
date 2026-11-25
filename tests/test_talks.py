@@ -1,4 +1,6 @@
 from confetti import talks
+from confetti.models import TalkEntry
+from confetti.models import YearEntry
 from confetti.talks import TalkDescription
 
 
@@ -55,3 +57,9 @@ def test_load_no_title_skips_file(tmp_path, monkeypatch):
     monkeypatch.setattr(talks, "TALKS_DIR", tmp_path)
     response = talks.load_talk_descriptions()
     assert response == []
+
+
+def test_year_entry_has_keynote_when_one_talk_is_keynote():
+    entry = YearEntry(talks=[TalkEntry(talk="first-talk"), TalkEntry(talk="second-talk", keynote=True)])
+    result = entry.has_keynote
+    assert result is True

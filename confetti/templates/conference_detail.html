@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "components/difficulty.html" import difficulty_icon, size_icon %}
 {% from "components/talk_status_select.html" import talk_status_select %}
+{% from "components/keynote_badge.html" import keynote_badge %}
 {% from "components/travel_cost_form.html" import travel_cost_form %}
 
 {% block content %}
@@ -160,6 +161,7 @@
           <span class="text-gray-400 flex-shrink-0">({{ talk.talk }})</span>
           <button type="submit" class="px-3 py-1 bg-gray-100 text-gray-700 rounded border border-gray-300 hover:bg-gray-200">Save</button>
         </form>
+        {% if talk.keynote %}{{ keynote_badge() }}{% endif %}
         {{ talk_status_select(conf.name, talk.talk, year, talk.status, talk_statuses, 'detail') }}
       </div>
       {% if talk.status == 'accepted' %}
@@ -180,6 +182,14 @@
         {% if talk.talk_start and talk.talk_duration %}
         <span class="text-gray-400">ends {{ talk.talk_end.strftime('%H:%M') }}</span>
         {% endif %}
+      </form>
+      <form method="POST" action="{{ url_for('conferences.update_talk_keynote_route', conf_name=conf.name) }}" class="mt-2">
+        <input type="hidden" name="year" value="{{ year }}">
+        <input type="hidden" name="talk_id" value="{{ talk.talk }}">
+        <label class="inline-flex items-center gap-1.5 cursor-pointer text-gray-400">
+          <input type="checkbox" name="keynote" value="true" onchange="this.form.submit()" {% if talk.keynote %}checked{% endif %}>
+          keynote
+        </label>
       </form>
       {% endif %}
     </div>
@@ -276,6 +286,7 @@
         {% else %}bg-gray-300{% endif %}"></span>
       <span class="text-gray-600">{{ talk.title or talk.talk }}</span>
       {% if talk.title %}<span class="text-gray-400">({{ talk.talk }})</span>{% endif %}
+      {% if talk.keynote %}{{ keynote_badge() }}{% endif %}
       <span class="{% if talk.status == 'accepted' %}text-green-600{% else %}text-gray-400{% endif %}">{{ talk.status }}</span>
     </div>
     {% endfor %}

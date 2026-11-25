@@ -225,6 +225,7 @@ class TimelineBar:
     width_pct: float
     status: str
     dates_presumed: bool = False
+    keynote: bool = False
 
 
 class CfpBarStatus(StrEnum):
@@ -355,24 +356,27 @@ def build_gantt(
     total_days = (range_end - range_start).days or 1
 
     active_columns = {KanbanColumn.submitted, KanbanColumn.accepted}
-    bars_raw: list[tuple[Conference, date, date, str, bool]] = []
+    bars_raw: list[tuple[Conference, date, date, str, bool, bool]] = []
     for item in timeline:
         if item.conf.skip or item.skipped:
             continue
         if item.kanban_column in active_columns and item.conf_start:
             year_entry = item.conf.years.get(item.talk_year or item.conf_start.year)
             status = str(year_entry.status) if year_entry and year_entry.status else "submitted"
-            bars_raw.append((item.conf, item.conf_start, item.conf_end or item.conf_start, status, False))
+            keynote = year_entry.has_keynote if year_entry else False
+            bars_raw.append((item.conf, item.conf_start, item.conf_end or item.conf_start, status, False, keynote))
             continue
         next_event = item.conf.next_event
         edition_entry = item.conf.years.get(next_event.edition_year) if next_event.edition_year else None
         if edition_entry and edition_entry.planned and not edition_entry.talks and next_event.conference_start:
             conf_start = next_event.conference_start
             conf_end = next_event.conference_end or conf_start
-            bars_raw.append((item.conf, conf_start, conf_end, "planned", not next_event.conference_start_is_factual))
+            bars_raw.append(
+                (item.conf, conf_start, conf_end, "planned", not next_event.conference_start_is_factual, False)
+            )
 
     bars: list[TimelineBar] = []
-    for conf, conf_start, conf_end, status, dates_presumed in sorted(bars_raw, key=lambda bar: bar[1]):
+    for conf, conf_start, conf_end, status, dates_presumed, keynote in sorted(bars_raw, key=lambda bar: bar[1]):
         # Keep only conferences that overlap the window.
         if conf_end < range_start or conf_start >= range_end:
             continue
@@ -390,6 +394,7 @@ def build_gantt(
                 width_pct=width,
                 status=status,
                 dates_presumed=dates_presumed,
+                keynote=keynote,
             )
         )
 

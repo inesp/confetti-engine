@@ -264,6 +264,11 @@ class YearEntry(BaseModel):
     cost: Cost | None = None
     travel: Travel | None = None
     vacation_days: int = 0
+
+    @property
+    def has_keynote(self) -> bool:
+        return any(talk.keynote for talk in self.talks)
+
     skip: bool = False
     planned: bool = False  # I mean to apply once the CFP opens; ignored once talks are written down
     invited: bool = False  # the organizers asked me to submit

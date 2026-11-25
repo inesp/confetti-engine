@@ -208,6 +208,20 @@ def update_talk_title(conf: Conference, year: int, talk_id: str, title: str) -> 
                 break
 
 
+def update_talk_keynote(conf: Conference, year: int, talk_id: str, keynote: bool) -> None:
+    """Mark or unmark a specific talk as a keynote. Unmarking drops the key, since False is the default."""
+    with _edit_year(conf, year) as year_data:
+        if year_data is None:
+            return
+        for talk in year_data.get("talks", []) or []:
+            if talk.get("talk") == talk_id:
+                if keynote:
+                    talk["keynote"] = True
+                else:
+                    talk.pop("keynote", None)
+                break
+
+
 def add_talk(conf: Conference, year: int, talk_id: str, title: str) -> None:
     """Append a new submitted talk to a conference year."""
     with _edit_year(conf, year) as year_data:
