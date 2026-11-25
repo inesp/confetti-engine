@@ -1,7 +1,7 @@
 from datetime import date
 
-from confetti.models import Conference, Presumed, YearEntry
-from confetti.views.timeline import build_yearly_dot_timeline
+from confetti.models import Conference, Presumed, TalkEntry, TalkStatus, YearEntry
+from confetti.views.timeline import build_past_conferences, build_yearly_dot_timeline
 
 
 def _conf(name: str, year_entry: YearEntry | None = None, presumed: Presumed | None = None) -> Conference:
@@ -109,3 +109,16 @@ def test_months_always_jan_to_dec():
         "Nov",
         "Dec",
     ]
+
+
+def test_build_past_conferences_newest_first_within_year():
+    accepted = [TalkEntry(talk="kites", status=TalkStatus.accepted)]
+    conferences = [
+        _conf("Spring Fair", YearEntry(conference_start=date(2026, 4, 2), talks=accepted)),
+        _conf("Undated Days", YearEntry(talks=accepted)),
+        _conf("Autumn Fair", YearEntry(conference_start=date(2026, 10, 7), talks=accepted)),
+    ]
+
+    result = [past_conf.conf.name for past_conf in build_past_conferences(conferences)]
+
+    assert result == ["Autumn Fair", "Spring Fair", "Undated Days"]

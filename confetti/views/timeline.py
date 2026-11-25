@@ -114,7 +114,7 @@ class PastConference:
 
 
 def build_past_conferences(conferences: list[Conference]) -> list[PastConference]:
-    """Conferences actually attended (status == accepted), most recent first."""
+    """Conferences actually attended (status == accepted), most recent first, also within a year; undated ones last."""
     past = []
     for conf in conferences:
         for year, entry in (conf.years or {}).items():
@@ -132,9 +132,10 @@ def build_past_conferences(conferences: list[Conference]) -> list[PastConference
                 )
             )
     past.sort(
-        key=lambda p: (
-            -p.year,
-            p.conference_start.isoformat() if p.conference_start else "9999",
+        key=lambda past_conf: (
+            -past_conf.year,
+            past_conf.conference_start is None,
+            -past_conf.conference_start.toordinal() if past_conf.conference_start else 0,
         )
     )
     return past
