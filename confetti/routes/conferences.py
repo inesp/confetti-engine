@@ -265,6 +265,8 @@ def update_year_skip_route(conf_name: str) -> werkzeug.Response:
     if conf:
         update_year_skip(conf, year, skip)
 
+    if request.form.get("from_page") == "index":
+        return redirect(url_for("conferences.index"))
     return redirect(url_for("conferences.detail", conf_name=conf_name))
 
 

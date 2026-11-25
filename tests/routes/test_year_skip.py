@@ -2,6 +2,7 @@ from datetime import date
 
 from freezegun import freeze_time
 
+from confetti.app import create_app
 from confetti.conference_view import KanbanColumn, Urgency, build_timeline
 from confetti.models import Conference, YearEntry
 
@@ -36,3 +37,14 @@ def test_unskipped_edition_stays_active():
     conf = _conf("Conf", {2026: YearEntry(conference_start=date(2026, 10, 1))})
     result = build_timeline([conf])[0]
     assert result.kanban_column != KanbanColumn.past
+
+
+def test_year_skip_from_list_page_returns_to_list(monkeypatch):
+    monkeypatch.setattr("confetti.routes.conferences.load_and_validate_conferences", lambda: ([], []))
+    client = create_app().test_client()
+
+    result = client.post(
+        "/conferences/Conf/update-year-skip", data={"year": "2026", "skip": "true", "from_page": "index"}
+    )
+
+    assert result.headers["Location"] == "/conferences"

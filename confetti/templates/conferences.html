@@ -109,6 +109,21 @@
         {{ difficulty_icon(bar.conf.difficulty, 14) }}
         <span class="text-gray-800 font-medium truncate cursor-default" style="font-size: 13px">{{ bar.conf.name }}</span>
         {{ size_icon(bar.conf, 13) }}
+        {% set skip_year = bar.conf.next_event.edition_year %}
+        {% set skip_entry = bar.conf.years.get(skip_year) if skip_year else none %}
+        {% set year_skipped = skip_entry is not none and skip_entry.skip %}
+        {% if skip_year and not bar.conf.skip and (year_skipped or bar.status in ('known', 'guess')) %}
+        <form method="POST" action="{{ url_for('conferences.update_year_skip_route', conf_name=bar.conf.name) }}" class="flex-shrink-0">
+          <input type="hidden" name="year" value="{{ skip_year }}">
+          <input type="hidden" name="skip" value="{{ 'false' if year_skipped else 'true' }}">
+          <input type="hidden" name="from_page" value="index">
+          {% if year_skipped %}
+          <button type="submit" class="text-gray-400 hover:text-green-700 leading-none" title="Bring {{ skip_year }} back">↺</button>
+          {% else %}
+          <button type="submit" class="text-gray-400 hover:text-amber-600 leading-none" title="Skip {{ skip_year }}">⊘</button>
+          {% endif %}
+        </form>
+        {% endif %}
         <span class="text-gray-400 flex-shrink-0" style="font-size: 12px">{{ bar.cfp_open.strftime('%d %b') }}–{{ bar.cfp_close.strftime('%d %b') }}</span>
         {% call hover_popup(position="below", align="left", group_name="group/clabel", z="z-30") %}
           {{ conf_tooltip(bar.conf, today=today) }}
