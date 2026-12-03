@@ -148,27 +148,27 @@ def clear_stop() -> None:
 
 
 def extract_json(text: str) -> str | None:
-    """Extract JSON from text that may contain markdown code fences or other wrapping."""
-    text = text.strip()
-    if text.startswith("{") or text.startswith("["):
-        return text
+    """Extract the first complete JSON value from text, ignoring code fences and any prose around it.
 
-    if "```json" in text:
-        start = text.index("```json") + 7
-        end = text.index("```", start)
-        return text[start:end].strip()
-
+    The agent often appends a "Sources:" list after the JSON, so only the first decodable value counts.
+    """
     if "```" in text:
-        start = text.index("```") + 3
-        end = text.index("```", start)
-        candidate = text[start:end].strip()
-        if candidate.startswith("{") or candidate.startswith("["):
-            return candidate
+        fence_start = text.index("```") + 3
+        fence_end = text.find("```", fence_start)
+        if fence_end != -1:
+            fenced = text[fence_start:fence_end].removeprefix("json").strip()
+            if fenced.startswith(("{", "[")):
+                return fenced
 
-    first_brace = text.find("{")
-    last_brace = text.rfind("}")
-    if first_brace != -1 and last_brace > first_brace:
-        return text[first_brace : last_brace + 1]
+    decoder = json.JSONDecoder()
+    for position, char in enumerate(text):
+        if char not in "{[":
+            continue
+        try:
+            _, length = decoder.raw_decode(text, position)
+        except json.JSONDecodeError:
+            continue
+        return text[position:length]
 
     return None
 
