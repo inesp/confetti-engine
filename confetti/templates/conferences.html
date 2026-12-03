@@ -124,6 +124,17 @@
           {% endif %}
         </form>
         {% endif %}
+        {% set year_planned = skip_entry is not none and skip_entry.planned %}
+        {% if skip_year and not bar.conf.skip and not year_skipped and bar.status in ('known', 'guess') %}
+        <form method="POST" action="{{ url_for('conferences.update_year_planned_route', conf_name=bar.conf.name) }}" class="flex-shrink-0">
+          <input type="hidden" name="year" value="{{ skip_year }}">
+          <input type="hidden" name="planned" value="{{ 'false' if year_planned else 'true' }}">
+          <input type="hidden" name="from_page" value="index">
+          <button type="submit" class="{{ 'text-purple-500 hover:text-gray-400' if year_planned else 'text-gray-400 hover:text-purple-500' }} leading-none flex items-center" title="{{ 'Planned for ' ~ skip_year ~ ', click to unplan' if year_planned else 'Plan to apply for ' ~ skip_year }}">
+            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="{{ 'currentColor' if year_planned else 'none' }}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+          </button>
+        </form>
+        {% endif %}
         <span class="text-gray-400 flex-shrink-0" style="font-size: 12px">{{ bar.cfp_open.strftime('%d %b') }}–{{ bar.cfp_close.strftime('%d %b') }}</span>
         {% call hover_popup(position="below", align="left", group_name="group/clabel", z="z-30") %}
           {{ conf_tooltip(bar.conf, today=today) }}

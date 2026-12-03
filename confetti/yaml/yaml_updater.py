@@ -174,6 +174,17 @@ def update_year_skip(conf: Conference, year: int, skip: bool) -> None:
             year_data.pop("skip", None)
 
 
+def update_year_planned(conf: Conference, year: int, planned: bool) -> None:
+    """Mark (or unmark) a conference year as one I mean to apply to once the CFP opens."""
+    with _edit_year(conf, year) as year_data:
+        if year_data is None:
+            return
+        if planned:
+            year_data["planned"] = True
+        else:
+            year_data.pop("planned", None)
+
+
 def update_cfp_window(conf: Conference, year: int, cfp_open: date | None, cfp_close: date | None) -> None:
     """Set (or clear) the CFP open and close dates for a conference year."""
     with _edit_year(conf, year) as year_data:

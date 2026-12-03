@@ -15,6 +15,7 @@ from confetti.yaml.yaml_updater import (
     update_talk_keynote,
     update_talk_title,
     update_travel,
+    update_year_planned,
     update_year_skip,
 )
 
@@ -122,6 +123,21 @@ def test_update_year_skip_sets_edition_flag(tmp_path, monkeypatch):
     update_year_skip(conf, 2026, True)
     result = _reload(tmp_path)
     assert result["years"][2026]["skip"] is True
+
+
+def test_update_year_planned_sets_edition_flag(tmp_path, monkeypatch):
+    conf = _conf(tmp_path, monkeypatch)
+    update_year_planned(conf, 2026, True)
+    result = _reload(tmp_path)
+    assert result["years"][2026]["planned"] is True
+
+
+def test_update_year_planned_false_removes_flag(tmp_path, monkeypatch):
+    conf = _conf(tmp_path, monkeypatch)
+    update_year_planned(conf, 2026, True)
+    update_year_planned(conf, 2026, False)
+    result = _reload(tmp_path)
+    assert "planned" not in result["years"][2026]
 
 
 def test_update_cfp_window_writes_both_dates(tmp_path, monkeypatch):

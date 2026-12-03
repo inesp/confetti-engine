@@ -32,6 +32,7 @@ from confetti.yaml.yaml_updater import update_difficulty
 from confetti.yaml.yaml_updater import update_favorite
 from confetti.yaml.yaml_updater import update_cost
 from confetti.yaml.yaml_updater import update_skip
+from confetti.yaml.yaml_updater import update_year_planned
 from confetti.yaml.yaml_updater import update_year_skip
 from confetti.yaml.yaml_updater import add_talk
 from confetti.yaml.yaml_updater import update_talk_keynote
@@ -264,6 +265,21 @@ def update_year_skip_route(conf_name: str) -> werkzeug.Response:
     conf = next((c for c in conferences if c.name == conf_name), None)
     if conf:
         update_year_skip(conf, year, skip)
+
+    if request.form.get("from_page") == "index":
+        return redirect(url_for("conferences.index"))
+    return redirect(url_for("conferences.detail", conf_name=conf_name))
+
+
+@conferences_bp.route("/conferences/<conf_name>/update-year-planned", methods=["POST"])
+def update_year_planned_route(conf_name: str) -> werkzeug.Response:
+    year = int(request.form["year"])
+    planned = request.form.get("planned") == "true"
+
+    conferences, _ = load_and_validate_conferences()
+    conf = next((c for c in conferences if c.name == conf_name), None)
+    if conf:
+        update_year_planned(conf, year, planned)
 
     if request.form.get("from_page") == "index":
         return redirect(url_for("conferences.index"))
