@@ -68,9 +68,15 @@
     <div class="text-gray-400">🗣️ Language</div>
     <div class="text-gray-900">{{ conf.lang }}</div>
     {% endif %}
+    {% set conf_start_is_presumed = false %}
+    {% if not conf_start and ne and ne.conference_start %}
+      {% set conf_start = ne.conference_start %}
+      {% set conf_end = ne.conference_end %}
+      {% set conf_start_is_presumed = not ne.conference_start_is_factual %}
+    {% endif %}
     {% if conf_start %}
     <div class="text-gray-400">📅 Conference</div>
-    <div class="text-gray-900">{{ conf_start.strftime('%d. %b') }}{% if conf_end and conf_end != conf_start %} – {{ conf_end.strftime('%d. %b') }}{% endif %} {{ conf_start.year }}</div>
+    <div class="text-gray-900">{% if conf_start_is_presumed %}<span class="font-bold">~</span>{% endif %}{{ conf_start.strftime('%d. %b') }}{% if conf_end and conf_end != conf_start %} – {{ conf_end.strftime('%d. %b') }}{% endif %} {{ conf_start.year }}</div>
     {% endif %}
     {% set keynote_year = conf_start.year if conf_start else (ne.edition_year if ne else none) %}
     {% set keynote_entry = conf.years.get(keynote_year) if keynote_year else none %}
