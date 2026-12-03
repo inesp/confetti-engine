@@ -1,7 +1,9 @@
 from datetime import date
 from unittest.mock import patch
 
-from confetti.models import Cfp, Conference, Presumed, YearEntry
+from freezegun import freeze_time
+
+from confetti.models import Cfp, Conference, Presumed, TalkEntry, TalkStatus, YearEntry
 from confetti.scouting.confs import SkipReason, _filter_conferences
 
 
@@ -98,3 +100,39 @@ def test_year_marked_skip_is_not_scouted(mock_date, mock_models_date):
     assert to_scout == []
     assert len(skipped) == 1
     assert skipped[0].reason == SkipReason.skipped
+
+
+@freeze_time("2026-12-03")
+def test_edition_with_accepted_talk_is_not_scouted():
+    conf = _conf(
+        years={
+            2027: YearEntry(
+                conference_start=date(2027, 4, 13), talks=[TalkEntry(talk="impacts", status=TalkStatus.accepted)]
+            )
+        },
+    )
+    to_scout, _ = _filter_conferences([conf])
+    assert to_scout == []
+
+
+@freeze_time("2026-12-03")
+def test_edition_with_submitted_talk_is_skipped_with_reason():
+    conf = _conf(
+        years={2027: YearEntry(conference_start=date(2027, 4, 13), talks=[TalkEntry(talk="impacts")])},
+    )
+    _, skipped = _filter_conferences([conf])
+    result = (skipped[0].outcome, skipped[0].reason)
+    assert result == ("Already submitted for 2027", SkipReason.all_dates_known)
+
+
+@freeze_time("2026-12-03")
+def test_edition_with_only_sidelined_talk_is_still_scouted():
+    conf = _conf(
+        years={
+            2027: YearEntry(
+                conference_start=date(2027, 4, 13), talks=[TalkEntry(talk="impacts", status=TalkStatus.sidelined)]
+            )
+        },
+    )
+    to_scout, _ = _filter_conferences([conf])
+    assert to_scout == [conf]

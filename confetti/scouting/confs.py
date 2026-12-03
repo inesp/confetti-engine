@@ -6,7 +6,10 @@ from confetti.constants import BEFORE_CFP_OPEN
 from confetti.constants import BEFORE_CONFERENCE_SCOUT
 from confetti.date_utils import format_date
 from confetti.models import Conference
+from confetti.models import TalkStatus
 from confetti.yaml.yaml_parser import load_and_validate_conferences
+
+_IN_PLAY = {TalkStatus.submitted, TalkStatus.accepted, TalkStatus.waitlisted}
 
 
 class SkipReason(IntEnum):
@@ -80,6 +83,18 @@ def _filter_conferences(
                     conf=conf,
                     outcome=f"Skipped for {next_event.edition_year}",
                     reason=SkipReason.skipped,
+                )
+            )
+            continue
+
+        # A talk already in for this edition means its CFP no longer matters to me
+        if year_entry is not None and any(talk.status in _IN_PLAY for talk in year_entry.talks):
+            skipped.append(
+                ScoutResult(
+                    conf=conf,
+                    outcome=f"Already submitted for {next_event.edition_year}",
+                    reason=SkipReason.all_dates_known,
+                    next_action_at=next_event.conference_start,
                 )
             )
             continue
