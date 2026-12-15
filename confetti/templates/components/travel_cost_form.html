@@ -31,8 +31,11 @@
   <label class="text-gray-500">ping on</label>
   <input type="date" name="{{ item }}_ping_on" value="{{ booking.ping_on.isoformat() if booking.ping_on else '' }}"
     class="px-2 py-1 border border-gray-300 rounded text-gray-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
-  <input type="text" name="{{ item }}_note" value="{{ booking.note }}" placeholder="what I sent, what they said..."
-    class="flex-grow min-w-[12rem] px-2 py-1 border border-gray-300 rounded text-gray-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+  <div class="basis-full flex gap-2">
+    <span class="w-20 shrink-0"></span>
+    <textarea name="{{ item }}_note" rows="2" placeholder="what I sent, what they said..."
+      class="flex-grow px-2 py-1 border border-gray-300 rounded text-gray-700 resize-y focus:border-blue-500 focus:ring-1 focus:ring-blue-500">{{ booking.note or '' }}</textarea>
+  </div>
 </div>
 {% endmacro %}
 
@@ -51,16 +54,22 @@
     <label class="flex items-center gap-1.5 cursor-pointer {{ 'text-red-600 font-semibold' if cost and cost.refused else 'text-gray-500' }}">
       <input type="checkbox" name="refused" {% if cost and cost.refused %}checked{% endif %}> refused
     </label>
-    <input type="text" name="cash_note" value="{{ cost.note if cost else '' }}" placeholder="when they promised, why they refused..."
-      class="flex-grow min-w-[12rem] px-2 py-1 border border-gray-300 rounded text-gray-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+    <div class="basis-full flex gap-2">
+    <span class="w-20 shrink-0"></span>
+    <textarea name="cash_note" rows="2" placeholder="when they promised, what I sent, why they refused..."
+      class="flex-grow px-2 py-1 border border-gray-300 rounded text-gray-700 resize-y focus:border-blue-500 focus:ring-1 focus:ring-blue-500">{{ cost.note if cost and cost.note else '' }}</textarea>
+  </div>
   </div>
   {{ booking_row('flight', '✈️ Flight', bookings.flight, bookers, booking_statuses) }}
   {{ booking_row('hotel', '🏨 Hotel', bookings.hotel, bookers, booking_statuses) }}
   <div class="flex flex-wrap items-center gap-2">
     <span class="w-20 text-gray-600">➕ Extra</span>
     {{ euro_input("extra", cost.extra if cost else none, "border-orange-300", "focus:border-orange-500 focus:ring-1 focus:ring-orange-500", "text-orange-400") }}
-    <input type="text" name="extra_note" value="{{ cost.extra_note if cost else '' }}" placeholder="what it was: taxis, food, train..."
-      class="flex-grow min-w-[12rem] px-2 py-1 border border-gray-300 rounded text-gray-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+    <div class="basis-full flex gap-2">
+    <span class="w-20 shrink-0"></span>
+    <textarea name="extra_note" rows="2" placeholder="what it was: taxis, food, train..."
+      class="flex-grow px-2 py-1 border border-gray-300 rounded text-gray-700 resize-y focus:border-blue-500 focus:ring-1 focus:ring-blue-500">{{ cost.extra_note if cost and cost.extra_note else '' }}</textarea>
+  </div>
   </div>
   <div class="flex items-center gap-2 pt-1">
     <span class="w-20"></span>
