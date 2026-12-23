@@ -136,3 +136,24 @@ def test_edition_with_only_sidelined_talk_is_still_scouted():
     )
     to_scout, _ = _filter_conferences([conf])
     assert to_scout == [conf]
+
+
+@freeze_time("2026-12-03")
+def test_cfp_presumed_to_open_within_weeks_is_scouted():
+    conf = _conf(
+        cfp=Cfp(url=None, site=None, formats=None, notes=None, presumed_open="01-15", presumed_close="03-01"),
+        presumed=Presumed(conference_start="06-10"),
+    )
+    to_scout, _ = _filter_conferences([conf])
+    assert to_scout == [conf]
+
+
+@freeze_time("2026-12-03")
+def test_cfp_presumed_to_open_in_months_is_too_early():
+    conf = _conf(
+        cfp=Cfp(url=None, site=None, formats=None, notes=None, presumed_open="04-01", presumed_close="05-15"),
+        presumed=Presumed(conference_start="10-10"),
+    )
+    _, skipped = _filter_conferences([conf])
+    result = [skip.reason for skip in skipped]
+    assert result == [SkipReason.too_early]

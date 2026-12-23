@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import date
 from enum import IntEnum
 
-from confetti.constants import BEFORE_CFP_OPEN
+from confetti.constants import SCOUT_BEFORE_CFP_OPEN
 from confetti.constants import BEFORE_CONFERENCE_SCOUT
 from confetti.date_utils import format_date
 from confetti.models import Conference
@@ -139,7 +139,7 @@ def _filter_conferences(
 
         # We don't have the actual CFP open date, but we do know it should open at some point in the next X days
         if next_event.cfp_open and not next_event.cfp_open_is_factual:
-            if next_event.cfp_open < today + BEFORE_CFP_OPEN:
+            if next_event.cfp_open < today + SCOUT_BEFORE_CFP_OPEN:
                 to_scout.append(conf)
             else:
                 presumably = " " if next_event.conference_start_is_factual else " presumably"

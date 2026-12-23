@@ -33,6 +33,8 @@ SCOUT_CHUNK_SIZE = 4
 SCOUT_MAX_BUDGET_USD = 0.5
 DISCOVER_MAX_BUDGET_USD = 1.0
 BEFORE_CFP_OPEN = timedelta(days=2)
+# Scout well ahead of the presumed CFP opening: CFPs often open earlier than last year's, or move season.
+SCOUT_BEFORE_CFP_OPEN = timedelta(days=60)
 BEFORE_CONFERENCE_SCOUT = timedelta(days=180)
 CFP_ESTIMATED_DURATION = timedelta(days=60)
 CFP_BEFORE_CONFERENCE = timedelta(days=180)
