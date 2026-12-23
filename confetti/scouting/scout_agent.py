@@ -14,6 +14,7 @@ from confetti.scouting.claude_runner import reset_log
 from confetti.scouting.claude_runner import run_claude
 from confetti.scouting.claude_runner import stop
 from confetti.scouting.confs import ScoutResult
+from confetti.yaml.yaml_updater import DateUpdate
 from confetti.yaml.yaml_updater import fill_dates_with_guesses
 from confetti.yaml.yaml_updater import update_conf_dates
 
@@ -101,15 +102,26 @@ def _parse_output(confs: list[Conference], raw: str) -> list[ScoutResult]:
         if mismatch:
             parts.append(f"Nothing written: {mismatch}, looks like another edition")
         else:
-            written = _apply_dates(conf, edition_year, parsed_dates, notify)
+            update = _apply_dates(conf, edition_year, parsed_dates, notify)
             found = [(field, value.isoformat()) for field, value in parsed_dates.items() if value]
             if notify:
                 found.append(("notify", notify))
-            written_parts = [f"{field}: {value}" for field, value in found if field in written]
-            already_set = [f"{field}: {value}" for field, value in found if field not in written]
+            written_parts = [f"{field}: {value}" for field, value in found if field in update.written]
+            corrected_parts = [
+                f"{field}: {update.corrected[field]} -> {value}"
+                for field, value in found
+                if field in update.corrected
+            ]
+            already_set = [
+                f"{field}: {value}"
+                for field, value in found
+                if field not in update.written and field not in update.corrected
+            ]
             not_found = [field for field, value in parsed_dates.items() if not value]
             if written_parts:
                 parts.append("Written: " + ", ".join(written_parts))
+            if corrected_parts:
+                parts.append("Corrected: " + ", ".join(corrected_parts))
             if already_set:
                 parts.append("Already set: " + ", ".join(already_set))
             if not_found:
@@ -170,8 +182,10 @@ def _edition_mismatch(dates: dict[str, date | None], edition_year: int) -> str |
     return None
 
 
-def _apply_dates(conf: Conference, edition_year: int, dates: dict[str, date | None], notify: str | None) -> list[str]:
-    written = update_conf_dates(
+def _apply_dates(
+    conf: Conference, edition_year: int, dates: dict[str, date | None], notify: str | None
+) -> DateUpdate:
+    update = update_conf_dates(
         conf,
         edition_year,
         cfp_open=dates["cfp_open"],
@@ -181,7 +195,7 @@ def _apply_dates(conf: Conference, edition_year: int, dates: dict[str, date | No
         notify=notify,
     )
     fill_dates_with_guesses(conf, edition_year)
-    return written
+    return update
 
 
 def _build_prompt(confs: list[Conference]) -> str:
@@ -196,7 +210,7 @@ def _build_prompt(confs: list[Conference]) -> str:
         for field in ["cfp_open", "cfp_close", "conference_start", "conference_end", "notify"]:
             value = getattr(year_entry, field, None) if year_entry else None
             if value:
-                known.append(f"  {field}: {value}")
+                known.append(f"{field}: {value}")
             else:
                 missing.append(field)
 
@@ -205,17 +219,22 @@ def _build_prompt(confs: list[Conference]) -> str:
         if conf.cfp and conf.cfp.url:
             section += f"  CFP URL: {conf.cfp.url}\n"
         if known:
-            section += "  Known:" + ", ".join(known) + "\n"
-        section += f"  Missing: {', '.join(missing)}\n"
+            section += "  We have (check these against the site): " + ", ".join(known) + "\n"
+        if missing:
+            section += f"  Missing: {', '.join(missing)}\n"
         conf_sections.append(section)
 
-    return f"""Find missing dates for these conferences. Today is {today.isoformat()}.
+    return f"""Find and check the dates of these conferences. Today is {today.isoformat()}.
 
 Each conference below names the edition to look for. Websites and CFP links often still show the edition that
 already happened; its dates don't count. Set them to null.
 
 For each conference, visit its website and find: cfp_open, cfp_close, conference_start, conference_end dates.
-Only report dates you actually find on the website. Don't guess. Set unfound dates to null.
+Report every date as the website shows it, including the ones we already have: if the site says something different
+from what we have, report the site's date, it wins. Only report dates you actually find on the website. Don't guess.
+Set unfound dates to null.
+If the website or the CFP link renders without content (a JavaScript app), search the web for the edition's CFP
+page instead, e.g. its Sessionize page or the organizers' announcement.
 
 Also find "notify": when speakers hear back about their submission (the decision / notification date).
 This is free text, not a single date, because conferences word it differently and often have several dates

@@ -35,6 +35,11 @@ _CERN_2027_START_KNOWN = _CERN + """    2027:
       conference_start: 2027-02-09
 """
 
+_CERN_2027_START_WRONG = _CERN + """    2027:
+      conference_start: 2027-02-08
+      notify: end of November
+"""
+
 _PAST_EDITION = """{"conferences": [{"name": "Voxxed Days CERN", "cfp_open": null, "cfp_close": "2025-10-21",
 "conference_start": "2026-02-10", "conference_end": "2026-02-10", "notify": "mid-November 2025",
 "source": "https://vdc26.voxxeddays.ch/", "notes": null}]}"""
@@ -124,3 +129,35 @@ def test_scout_outcome_separates_written_from_already_set(tmp_path, monkeypatch)
         "Already set: conference_start: 2027-02-09\n"
         "Source: https://vdcern27.cfp.dev/"
     )
+
+
+def test_scout_corrects_a_known_date_the_site_contradicts(tmp_path, monkeypatch):
+    conf = _conf(tmp_path, monkeypatch, text=_CERN_2027_START_WRONG)
+    _scout(conf, _NEXT_EDITION)
+    result = _reload_years(tmp_path)
+    assert result == {
+        **_YEARS_2026,
+        2027: {
+            "conference_start": date(2027, 2, 9),
+            "notify": "end of November",
+            "cfp_open": date(2026, 9, 15),
+            "cfp_close": date(2026, 10, 20),
+            "conference_end": date(2027, 2, 9),
+        },
+    }
+
+
+def test_scout_outcome_lists_corrected_dates(tmp_path, monkeypatch):
+    conf = _conf(tmp_path, monkeypatch, text=_CERN_2027_START_WRONG)
+    result = _scout(conf, _NEXT_EDITION)
+    assert result[0].outcome == (
+        "Written: cfp_open: 2026-09-15, cfp_close: 2026-10-20, conference_end: 2027-02-09\n"
+        "Corrected: conference_start: 2027-02-08 -> 2027-02-09\n"
+        "Source: https://vdcern27.cfp.dev/"
+    )
+
+
+def test_prompt_asks_to_check_known_dates_against_the_site(tmp_path, monkeypatch):
+    conf = _conf(tmp_path, monkeypatch, text=_CERN_2027_START_KNOWN)
+    result = _build_prompt([conf])
+    assert "  We have (check these against the site): conference_start: 2027-02-09\n" in result

@@ -1,5 +1,7 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
+from dataclasses import field
 from io import StringIO
 from datetime import date, datetime
 from pathlib import Path
@@ -99,28 +101,44 @@ def update_conf_dates(
     conference_start: date | None = None,
     conference_end: date | None = None,
     notify: str | None = None,
-) -> list[str]:
-    """Update actual dates for a conference year. Only sets missing fields and returns the ones it set."""
-    dates = {
+) -> "DateUpdate":
+    """Update actual dates for a conference year, as found on the conference's site.
+
+    Missing fields are filled. A known date that differs is replaced, since the site is the source of truth;
+    its old value is kept in `corrected`. Notify is free text and reworded all the time, so it is only filled.
+    """
+    dates: dict[str, date | str | None] = {
         "cfp_open": cfp_open,
         "cfp_close": cfp_close,
         "conference_start": conference_start,
         "conference_end": conference_end,
         "notify": notify,
     }
-    dates = {field: value for field, value in dates.items() if value is not None}
+    dates = {name: value for name, value in dates.items() if value is not None}
+    update = DateUpdate()
     if not dates:
-        return []
+        return update
 
-    written: list[str] = []
     with _edit_year(conf, year) as year_data:
         if year_data is None:
-            return []
-        for field, value in dates.items():
-            if field not in year_data or year_data[field] is None:
-                year_data[field] = value
-                written.append(field)
-    return written
+            return update
+        for field_name, value in dates.items():
+            old_value = year_data.get(field_name)
+            if old_value is None:
+                year_data[field_name] = value
+                update.written.append(field_name)
+            elif field_name != "notify" and old_value != value:
+                year_data[field_name] = value
+                update.corrected[field_name] = old_value
+    return update
+
+
+@dataclass
+class DateUpdate:
+    """What update_conf_dates changed: fields it filled, and the old values of the dates it replaced."""
+
+    written: list[str] = field(default_factory=list)
+    corrected: dict[str, Any] = field(default_factory=dict)
 
 
 def update_cfp_url(conf: Conference, url: str | None) -> None:
