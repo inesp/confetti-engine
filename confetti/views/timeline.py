@@ -241,20 +241,31 @@ class CfpBarStatus(StrEnum):
 @dataclass
 class CfpBar:
     conf: Conference
-    cfp_open: date
-    cfp_close: date
+    cfp_open: date | None  # both dates are None when nothing is known: the row shows, without a bar
+    cfp_close: date | None
     left_pct: float
     width_pct: float
     status: CfpBarStatus
+    # The edition this CFP is for. A year past next_event's when that CFP already closed.
+    edition_year: int | None = None
     # "open" when the CFP is open today by real dates, "open?" when by guessed dates, None otherwise.
     # Only for CFPs still to submit to: not for skipped, submitted or accepted ones.
     open_badge: str | None = None
 
 
+def _a_year_later(day: date) -> date:
+    if (day.month, day.day) == (2, 29):
+        return date(day.year + 1, 2, 28)
+    return day.replace(year=day.year + 1)
+
+
 def build_cfp_gantt(
     timeline: list[ConferenceTimeline], today: date, months_ahead: int = TIMELINE_MONTHS
 ) -> tuple[list[CfpBar], list[MonthMarker], float]:
-    """Build horizontal bars for CFP windows still open today or opening in the next `months_ahead` months.
+    """Build one row per conference, with a bar for its next CFP window. No conference is ever left out.
+
+    A CFP that already closed gives way to the next edition's, guessed at the same dates a year later.
+    One that opens after the chart ends is pinned to the right edge.
 
     The chart starts on the 1st of this month so today's line sits inside it and an open CFP
     visibly crosses it. Returns the bars, the month markers and today's position in percent.
@@ -282,14 +293,20 @@ def build_cfp_gantt(
             cfp_close = cfp_open + CFP_ESTIMATED_DURATION
         if cfp_close and cfp_open is None:
             cfp_open = cfp_close - CFP_ESTIMATED_DURATION
-        if cfp_open is None or cfp_close is None:
-            continue
-        # Keep only CFP windows that overlap [today, range_end).
-        if cfp_close < today or cfp_open >= range_end:
-            continue
+        edition_year = next_event.edition_year
+        rolled = False
+        while cfp_open and cfp_close and cfp_close < today:
+            cfp_open, cfp_close = _a_year_later(cfp_open), _a_year_later(cfp_close)
+            edition_year = edition_year + 1 if edition_year else None
+            rolled = True
 
-        if item.skipped:
+        # Talks and skips of the closed edition say nothing about the one after it.
+        edition_entry = conf.years.get(edition_year) if edition_year else None
+        edition_skipped = edition_entry is not None and edition_entry.skip
+        if conf.skip or edition_skipped or (item.skipped and not rolled):
             status = CfpBarStatus.skipped
+        elif rolled:
+            status = CfpBarStatus.guess
         elif item.kanban_column == KanbanColumn.accepted:
             status = CfpBarStatus.accepted
         elif item.kanban_column == KanbanColumn.submitted:
@@ -298,6 +315,20 @@ def build_cfp_gantt(
             status = CfpBarStatus.known
         else:
             status = CfpBarStatus.guess
+
+        if cfp_open is None or cfp_close is None:
+            bars_raw.append(
+                CfpBar(
+                    conf=conf,
+                    cfp_open=None,
+                    cfp_close=None,
+                    left_pct=0,
+                    width_pct=0,
+                    status=status,
+                    edition_year=edition_year,
+                )
+            )
+            continue
 
         open_badge = None
         if status in (CfpBarStatus.known, CfpBarStatus.guess) and cfp_open <= today <= cfp_close:
@@ -308,6 +339,7 @@ def build_cfp_gantt(
         left = (visible_start - range_start).days / total_days * 100
         width = max((visible_end - visible_start).days + 1, 1) / total_days * 100
         width = max(width, 2.0)
+        left = min(left, 100 - width)
         bars_raw.append(
             CfpBar(
                 conf=conf,
@@ -316,12 +348,13 @@ def build_cfp_gantt(
                 left_pct=left,
                 width_pct=width,
                 status=status,
+                edition_year=edition_year,
                 open_badge=open_badge,
             )
         )
 
     # Skipped conferences (whole or just this edition) sink to the bottom.
-    bars_raw.sort(key=lambda bar: (bar.status == CfpBarStatus.skipped, bar.cfp_close))
+    bars_raw.sort(key=lambda bar: (bar.status == CfpBarStatus.skipped, bar.cfp_close or date.max))
 
     today_pct = (today - range_start).days / total_days * 100
     return bars_raw, _month_markers(range_start, range_end, total_days), today_pct

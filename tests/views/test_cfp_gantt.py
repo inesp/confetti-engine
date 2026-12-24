@@ -130,26 +130,64 @@ def test_favorite_does_not_change_the_status():
 
 
 @freeze_time("2026-07-09")
-def test_window_ending_before_today_is_excluded():
+def test_closed_cfp_rolls_to_the_next_edition():
     conf = _conf(
         "Conf",
         years={
             2026: YearEntry(conference_start=date(2026, 7, 20), cfp_open=date(2026, 5, 1), cfp_close=date(2026, 6, 1))
         },
     )
-    result = _bars([conf])
-    assert result == []
+    bar = _bars([conf])[0]
+    result = (bar.cfp_open, bar.cfp_close, bar.edition_year, bar.status)
+    assert result == (date(2027, 5, 1), date(2027, 6, 1), 2027, CfpBarStatus.guess)
 
 
 @freeze_time("2026-07-09")
-def test_window_after_the_range_is_excluded():
+def test_accepted_talk_with_a_closed_cfp_shows_the_next_cfp_as_a_guess():
+    conf = _conf(
+        "Conf",
+        years={
+            2026: YearEntry(
+                conference_start=date(2026, 10, 1),
+                cfp_open=date(2026, 3, 1),
+                cfp_close=date(2026, 4, 1),
+                talks=[TalkEntry(talk="t1", status=TalkStatus.accepted, title="T")],
+            )
+        },
+    )
+    bar = _bars([conf])[0]
+    result = (bar.cfp_open, bar.cfp_close, bar.edition_year, bar.status)
+    assert result == (date(2027, 3, 1), date(2027, 4, 1), 2027, CfpBarStatus.guess)
+
+
+@freeze_time("2026-07-09")
+def test_skipped_conference_with_a_closed_cfp_stays_skipped():
+    conf = _conf(
+        "Conf",
+        years={
+            2026: YearEntry(conference_start=date(2026, 10, 1), cfp_open=date(2026, 3, 1), cfp_close=date(2026, 4, 1))
+        },
+        skip=True,
+    )
+    result = [bar.status for bar in _bars([conf])]
+    assert result == [CfpBarStatus.skipped]
+
+
+@freeze_time("2026-07-09")
+def test_conference_without_any_dates_still_gets_a_row():
+    result = [(bar.conf.name, bar.cfp_open, bar.cfp_close) for bar in _bars([_conf("Conf")])]
+    assert result == [("Conf", None, None)]
+
+
+@freeze_time("2026-07-09")
+def test_window_after_the_range_is_pinned_to_the_right_edge():
     conf = _conf(
         "Conf",
         years={2027: YearEntry(conference_start=date(2027, 10, 1))},
         cfp=_presumed("08-01", "09-01"),
     )
-    result = _bars([conf])
-    assert result == []
+    result = [(bar.left_pct, bar.width_pct) for bar in _bars([conf])]
+    assert result == [(98.0, 2.0)]
 
 
 @freeze_time("2026-07-09")
@@ -176,16 +214,16 @@ def test_skipped_conferences_sort_to_the_end():
 
 
 @freeze_time("2026-07-09")
-def test_window_that_closed_earlier_this_month_is_excluded():
-    # The chart starts on the 1st of the month, but only CFPs still open today belong on it.
+def test_window_that_closed_earlier_this_month_rolls_too():
+    # The chart starts on the 1st of the month, but a CFP that closed before today is over.
     conf = _conf(
         "Conf",
         years={
             2026: YearEntry(conference_start=date(2026, 9, 1), cfp_open=date(2026, 6, 1), cfp_close=date(2026, 7, 5))
         },
     )
-    result = _bars([conf])
-    assert result == []
+    result = [bar.cfp_close for bar in _bars([conf])]
+    assert result == [date(2027, 7, 5)]
 
 
 @freeze_time("2026-07-09")

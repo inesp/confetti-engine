@@ -112,7 +112,7 @@
         {{ difficulty_icon(bar.conf.difficulty, 14) }}
         <span class="text-gray-800 font-medium truncate cursor-default" style="font-size: 13px">{{ bar.conf.name }}</span>
         {{ size_icon(bar.conf, 13) }}
-        {% set skip_year = bar.conf.next_event.edition_year %}
+        {% set skip_year = bar.edition_year %}
         {% set skip_entry = bar.conf.years.get(skip_year) if skip_year else none %}
         {% set year_skipped = skip_entry is not none and skip_entry.skip %}
         {% if skip_year and not bar.conf.skip and (year_skipped or bar.status in ('known', 'guess')) %}
@@ -138,7 +138,7 @@
           </button>
         </form>
         {% endif %}
-        <span class="text-gray-400 flex-shrink-0" style="font-size: 12px">{{ bar.cfp_open.strftime('%d %b') }}–{{ bar.cfp_close.strftime('%d %b') }}</span>
+        <span class="text-gray-400 flex-shrink-0" style="font-size: 12px">{% if bar.cfp_open %}{{ bar.cfp_open.strftime('%d %b') }}–{{ bar.cfp_close.strftime('%d %b') }}{% else %}no dates{% endif %}</span>
         {% call hover_popup(position="below", align="left", group_name="group/clabel", z="z-30") %}
           {{ conf_tooltip(bar.conf, today=today) }}
         {% endcall %}
@@ -167,6 +167,7 @@
       {% for bar in cfp_bars %}
       {% set bar_end = bar.left_pct + bar.width_pct %}
       {% set row_top = loop.index0 * 32 + 24 + (skip_gap if loop.index0 >= active_count else 0) %}
+      {% if bar.cfp_open %}
       <div class="absolute rounded-md cursor-default group/cfpbar
         {% if bar.status == 'skipped' %}bg-gray-200
         {% elif bar.status == 'accepted' %}bg-green-500
@@ -195,6 +196,7 @@
       <div class="absolute flex items-center text-gray-500 pointer-events-none" style="left: {{ bar_end }}%; top: {{ row_top }}px; height: 20px; font-size: 11px; padding-left: {{ '52px' if bar.open_badge and bar_end - cfp_today_pct < 5 else ('24px' if star_after else '6px') }}; white-space: nowrap;">{{ bar.cfp_close.strftime('%d %b') }}</div>
       {% else %}
       <div class="absolute flex items-center justify-end text-gray-600 pointer-events-none" style="left: {{ bar.left_pct }}%; width: {{ bar.width_pct }}%; top: {{ row_top }}px; height: 20px; font-size: 11px; padding-right: 5px; white-space: nowrap;">{{ bar.cfp_close.strftime('%d %b') }}</div>
+      {% endif %}
       {% endif %}
       {% endfor %}
     </div>
