@@ -222,7 +222,7 @@ def _still_waiting_fact(facts_input: FactInput) -> FunFact | None:
         (conference.name, year)
         for conference, year, year_entry in _year_entries(facts_input.conferences)
         for talk in year_entry.talks
-        if talk.status == TalkStatus.submitted
+        if talk.status in (TalkStatus.submitted, TalkStatus.shortlisted)
     ]
     if not waiting:
         return None

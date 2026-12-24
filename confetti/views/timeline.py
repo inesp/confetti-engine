@@ -232,7 +232,7 @@ class TimelineBar:
 class CfpBarStatus(StrEnum):
     skipped = auto()  # the conference is skipped (light gray)
     accepted = auto()  # a talk was accepted for that edition (green)
-    submitted = auto()  # a talk is submitted/waitlisted, waiting to hear (light green)
+    submitted = auto()  # a talk is submitted/shortlisted/waitlisted, waiting to hear (light green)
     known = auto()  # the CFP close date is factual (purple)
     guess = auto()  # the CFP close date is a guess (orange)
 
@@ -260,7 +260,7 @@ def build_cfp_gantt(
 
     Colour per row:
       accepted  -> a talk was accepted for that edition (green)
-      submitted -> a talk is submitted/waitlisted, waiting to hear (light green)
+      submitted -> a talk is submitted/shortlisted/waitlisted, waiting to hear (light green)
       known     -> the CFP close date is factual (purple)
       guess     -> the CFP close date is a guess (orange)
     """

@@ -14,7 +14,7 @@ PILL_NEUTRAL = "#f9fafb"
 
 
 def edition_outcome(entry: YearEntry) -> TalkStatus | None:
-    """How one conference edition landed: accepted beats still-waiting beats withdrawn beats rejected.
+    """How one conference edition landed: accepted beats shortlisted beats still-waiting beats withdrawn beats rejected.
 
     One edition, one outcome, however many talks I threw at it. Sidelined talks count as rejected -
     they did not put me on stage.
@@ -22,7 +22,13 @@ def edition_outcome(entry: YearEntry) -> TalkStatus | None:
     statuses = {talk.status for talk in entry.talks}
     if not statuses:
         return None
-    for status in (TalkStatus.accepted, TalkStatus.submitted, TalkStatus.waitlisted, TalkStatus.withdrawn):
+    for status in (
+        TalkStatus.accepted,
+        TalkStatus.shortlisted,
+        TalkStatus.submitted,
+        TalkStatus.waitlisted,
+        TalkStatus.withdrawn,
+    ):
         if status in statuses:
             return status
     return TalkStatus.rejected
@@ -85,7 +91,7 @@ class SubmissionBox:
 
     @property
     def decided(self) -> bool:
-        return self.status != TalkStatus.submitted
+        return self.status not in (TalkStatus.submitted, TalkStatus.shortlisted)
 
     @property
     def cfp_close_label(self) -> str:
@@ -123,7 +129,7 @@ def build_submissions(conferences: list[Conference]) -> list[SubmissionBox]:
 class SubmissionTally:
     """A pile of submissions - one year of them, or all of them - counted into a rate.
 
-    A waitlist counts as a no: it did not put me on stage. Submissions still waiting for an answer
+    A waitlist counts as a no: it did not put me on stage. Submissions still waiting for a final answer
     count as nothing at all, so a pending CFP cannot drag a rate down.
     """
 
@@ -146,7 +152,7 @@ class SubmissionTally:
 
     @property
     def waiting(self) -> int:
-        return self._count(TalkStatus.submitted)
+        return self._count(TalkStatus.submitted, TalkStatus.shortlisted)
 
     @property
     def total(self) -> int:

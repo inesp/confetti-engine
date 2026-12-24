@@ -136,3 +136,16 @@ def test_edition_with_only_sidelined_talk_is_still_scouted():
     )
     to_scout, _ = _filter_conferences([conf])
     assert to_scout == [conf]
+
+
+@freeze_time("2026-12-03")
+def test_edition_with_shortlisted_talk_is_not_scouted():
+    conf = _conf(
+        years={
+            2027: YearEntry(
+                conference_start=date(2027, 4, 13), talks=[TalkEntry(talk="impacts", status=TalkStatus.shortlisted)]
+            )
+        },
+    )
+    to_scout, _ = _filter_conferences([conf])
+    assert to_scout == []

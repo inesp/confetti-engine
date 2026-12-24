@@ -288,3 +288,18 @@ def test_pill_border_goes_neutral_once_the_record_is_mixed():
     summary = ConfSubmissionSummary(name="Conf", accepted=1, rejected=1)
     result = summary.pill_border
     assert result == "border border-gray-300"
+
+
+def test_a_shortlisted_submission_counts_as_waiting_and_not_in_the_rate():
+    confs = [
+        _conf("Alpha", {2026: _year(TalkStatus.accepted)}),
+        _conf("Beta", {2026: _year(TalkStatus.shortlisted)}),
+    ]
+    result = _years(confs)[0]
+    assert (len(result.boxes), result.waiting, result.accepted, result.total, result.rate) == (2, 1, 1, 1, 100)
+
+
+def test_edition_outcome_shortlisted_beats_submitted_and_rejected():
+    entry = _year(TalkStatus.rejected, TalkStatus.submitted, TalkStatus.shortlisted)
+    result = edition_outcome(entry)
+    assert result == TalkStatus.shortlisted

@@ -11,11 +11,13 @@
 <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
   {% set accepted_count = gantt_bars | selectattr('status', 'equalto', 'accepted') | list | length %}
   {% set planned_count = gantt_bars | selectattr('status', 'equalto', 'planned') | list | length %}
-  {% set submitted_count = gantt_bars | length - accepted_count - planned_count %}
+  {% set shortlisted_count = gantt_bars | selectattr('status', 'equalto', 'shortlisted') | list | length %}
+  {% set submitted_count = gantt_bars | length - accepted_count - shortlisted_count - planned_count %}
   <div class="flex items-baseline justify-between mb-4">
-    <h3 class="text-lg font-semibold text-gray-900">Timeline <span class="font-normal text-gray-500">· {{ accepted_count }} accepted · {{ submitted_count }} submitted · {{ planned_count }} planned</span></h3>
+    <h3 class="text-lg font-semibold text-gray-900">Timeline <span class="font-normal text-gray-500">· {{ accepted_count }} accepted · {{ shortlisted_count }} shortlisted · {{ submitted_count }} submitted · {{ planned_count }} planned</span></h3>
     <div class="flex items-center gap-3 text-gray-500" style="font-size: 12px;">
       <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-sm bg-green-400"></span> Accepted</span>
+      <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-sm bg-sky-400"></span> Shortlisted</span>
       <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-sm bg-orange-300"></span> Submitted</span>
       <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-sm bg-purple-400"></span> Waitlisted</span>
       <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-sm bg-gray-100 border border-dashed border-gray-400"></span> Planned</span>
@@ -57,6 +59,7 @@
       {% set bar_end = bar.left_pct + bar.width_pct %}
       <div class="absolute rounded-md cursor-default group/bar
         {% if bar.status == 'accepted' %}bg-green-400
+        {% elif bar.status == 'shortlisted' %}bg-sky-400
         {% elif bar.status == 'waitlisted' %}bg-purple-400
         {% elif bar.status == 'planned' %}bg-gray-100 border border-dashed border-gray-400
         {% else %}bg-orange-300{% endif %}"
@@ -241,10 +244,11 @@
       <h4 class="text-xs font-semibold text-yellow-600 uppercase tracking-wider mb-3">Submitted</h4>
       <div class="space-y-2">
         {% for t in kanban.submitted %}
-          {% set is_waitlisted = t.conf.years[t.talk_year].status == 'waitlisted' if t.talk_year and t.conf.years and t.talk_year in t.conf.years and t.conf.years[t.talk_year] else false %}
-          <div class="{% if is_waitlisted %}bg-purple-50 border-purple-200{% else %}bg-yellow-50 border-yellow-200{% endif %} rounded p-2 border relative group">
-            <p class="text-sm font-medium {% if is_waitlisted %}text-purple-800{% else %}text-yellow-800{% endif %}">{{ favorite_star(t.conf) }}{{ t.conf.name }} {{ size_icon(t.conf) }} {{ difficulty_icon(t.conf.difficulty, 14) }}</p>
-            <p class="text-xs {% if is_waitlisted %}text-purple-500{% else %}text-yellow-500{% endif %} mt-1">{{ t.action }}</p>
+          {% set edition_status = t.conf.years[t.talk_year].status if t.talk_year and t.conf.years and t.talk_year in t.conf.years and t.conf.years[t.talk_year] else none %}
+          {% set colour = {'waitlisted': 'purple', 'shortlisted': 'sky'}.get(edition_status, 'yellow') %}
+          <div class="bg-{{ colour }}-50 border-{{ colour }}-200 rounded p-2 border relative group">
+            <p class="text-sm font-medium text-{{ colour }}-800">{{ favorite_star(t.conf) }}{{ t.conf.name }} {{ size_icon(t.conf) }} {{ difficulty_icon(t.conf.difficulty, 14) }}</p>
+            <p class="text-xs text-{{ colour }}-500 mt-1">{{ t.action }}</p>
             {% call hover_popup(align="right") %}
               {{ conf_tooltip(t.conf, t.conf_start, t.conf_end, today) }}
             {% endcall %}

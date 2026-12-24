@@ -48,6 +48,7 @@ class Presumed(BaseModel):
 
 class TalkStatus(StrEnum):
     submitted = auto()
+    shortlisted = auto()  # a provisional yes: picked, but the slot is not confirmed yet
     accepted = auto()
     rejected = auto()
     sidelined = auto()
@@ -313,6 +314,8 @@ class YearEntry(BaseModel):
         statuses = [t.status for t in self.talks]
         if any(s == TalkStatus.accepted for s in statuses):
             return TalkStatus.accepted
+        if any(s == TalkStatus.shortlisted for s in statuses):
+            return TalkStatus.shortlisted
         if any(s is None or s == TalkStatus.submitted for s in statuses):
             return TalkStatus.submitted
         if any(s == TalkStatus.waitlisted for s in statuses):

@@ -8,6 +8,7 @@
 {%- if status == 'accepted' -%}bg-green-500 border-green-600
 {%- elif status == 'rejected' -%}bg-red-400 border-red-500
 {%- elif status == 'withdrawn' -%}bg-orange-400 border-orange-500
+{%- elif status == 'shortlisted' -%}bg-sky-400 border-sky-500
 {%- elif status == 'waitlisted' -%}bg-purple-400 border-purple-500
 {%- else -%}bg-gray-200 border-gray-300
 {%- endif -%}
@@ -17,6 +18,7 @@
 {%- if status == 'accepted' -%}text-green-600
 {%- elif status == 'rejected' -%}text-red-500
 {%- elif status == 'withdrawn' -%}text-orange-500
+{%- elif status == 'shortlisted' -%}text-sky-600
 {%- elif status == 'waitlisted' -%}text-purple-500
 {%- else -%}text-gray-500
 {%- endif -%}
@@ -239,6 +241,7 @@
             {% if sub.status == 'accepted' %}bg-green-500
             {% elif sub.status == 'sidelined' %}bg-amber-400
             {% elif sub.status == 'rejected' %}bg-red-400
+            {% elif sub.status == 'shortlisted' %}bg-sky-400
             {% elif sub.status == 'waitlisted' %}bg-purple-400
             {% elif sub.status == 'withdrawn' %}bg-orange-400
             {% else %}bg-gray-300{% endif %}
@@ -252,6 +255,7 @@
             {% if sub.status == 'accepted' %}text-green-600
             {% elif sub.status == 'sidelined' %}text-amber-600
             {% elif sub.status == 'rejected' %}text-red-500
+            {% elif sub.status == 'shortlisted' %}text-sky-600
             {% elif sub.status == 'waitlisted' %}text-purple-500
             {% elif sub.status == 'withdrawn' %}text-orange-500
             {% else %}text-gray-400{% endif %}
@@ -272,7 +276,7 @@
   </div>
 
   <div class="flex flex-wrap items-center gap-4 text-gray-500 mt-2">
-    {% for label, status in [('Accepted', 'accepted'), ('Rejected', 'rejected'), ('Withdrawn', 'withdrawn'), ('Waitlisted', 'waitlisted'), ('Waiting', 'submitted')] %}
+    {% for label, status in [('Accepted', 'accepted'), ('Rejected', 'rejected'), ('Withdrawn', 'withdrawn'), ('Waitlisted', 'waitlisted'), ('Shortlisted', 'shortlisted'), ('Waiting', 'submitted')] %}
     <span class="inline-flex items-center gap-1.5">
       <span class="w-4 h-4 rounded border {{ box_colour(status) }}"></span>{{ label }}
     </span>

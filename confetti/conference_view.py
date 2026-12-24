@@ -113,10 +113,13 @@ def _classify(conf: Conference, today: date) -> ConferenceTimeline:
                 talk_year=talk_year,
             )
 
-        # Submitted / waitlisted — waiting for their decision
-        if status in (TalkStatus.submitted, TalkStatus.waitlisted):
+        # Submitted / shortlisted / waitlisted — waiting for their decision
+        if status in (TalkStatus.submitted, TalkStatus.shortlisted, TalkStatus.waitlisted):
             cfp_close = year_entry.cfp_close
-            action = "Waitlisted" if status == TalkStatus.waitlisted else "Submitted, waiting to hear back"
+            action = {
+                TalkStatus.shortlisted: "Shortlisted, waiting for the final yes",
+                TalkStatus.waitlisted: "Waitlisted",
+            }.get(status, "Submitted, waiting to hear back")
             if ye_cs and ye_cs > today:
                 days = (ye_cs - today).days
                 action += f" (conference in {days} days)"

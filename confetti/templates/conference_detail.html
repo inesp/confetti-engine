@@ -294,6 +294,7 @@
       <span class="w-2 h-2 rounded-full flex-shrink-0
         {% if talk.status == 'accepted' %}bg-green-500
         {% elif talk.status == 'rejected' %}bg-red-400
+        {% elif talk.status == 'shortlisted' %}bg-sky-400
         {% elif talk.status == 'waitlisted' %}bg-purple-400
         {% elif talk.status == 'withdrawn' %}bg-orange-400
         {% else %}bg-gray-300{% endif %}"></span>

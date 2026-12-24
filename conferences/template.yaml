@@ -63,7 +63,7 @@
        vacation_days: 0           # how many vacation days for this conference
        talks:                     # optional — talk submissions for this year
          - talk: my-talk-id       # references id from talks/talks.yml
-           status: accepted       # submitted / accepted / rejected / waitlisted / withdrawn
+           status: accepted       # submitted / shortlisted / accepted / rejected / waitlisted / withdrawn
            title: "Title as submitted"  # required
            talk_start: 2027-06-05 10:00  # optional — when the talk is scheduled
            talk_duration: 45             # optional — talk duration in minutes

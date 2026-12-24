@@ -9,7 +9,7 @@ from confetti.models import Conference
 from confetti.models import TalkStatus
 from confetti.yaml.yaml_parser import load_and_validate_conferences
 
-_IN_PLAY = {TalkStatus.submitted, TalkStatus.accepted, TalkStatus.waitlisted}
+_IN_PLAY = {TalkStatus.submitted, TalkStatus.shortlisted, TalkStatus.accepted, TalkStatus.waitlisted}
 
 
 class SkipReason(IntEnum):
