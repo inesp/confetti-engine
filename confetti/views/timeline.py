@@ -4,6 +4,7 @@ from enum import StrEnum, auto
 
 from confetti.conference_view import ConferenceTimeline
 from confetti.constants import CFP_ESTIMATED_DURATION
+from confetti.constants import TIMELINE_MONTHS
 from confetti.conference_view import KanbanColumn
 from confetti.models import Conference, TalkEntry, TalkStatus, TripCost
 
@@ -251,7 +252,7 @@ class CfpBar:
 
 
 def build_cfp_gantt(
-    timeline: list[ConferenceTimeline], today: date, months_ahead: int = 9
+    timeline: list[ConferenceTimeline], today: date, months_ahead: int = TIMELINE_MONTHS
 ) -> tuple[list[CfpBar], list[MonthMarker], float]:
     """Build horizontal bars for CFP windows still open today or opening in the next `months_ahead` months.
 
@@ -283,8 +284,8 @@ def build_cfp_gantt(
             cfp_open = cfp_close - CFP_ESTIMATED_DURATION
         if cfp_open is None or cfp_close is None:
             continue
-        # Keep only CFP windows that overlap [today, range_end].
-        if cfp_close < today or cfp_open > range_end:
+        # Keep only CFP windows that overlap [today, range_end).
+        if cfp_close < today or cfp_open >= range_end:
             continue
 
         if item.skipped:
@@ -340,7 +341,7 @@ def _month_markers(range_start: date, range_end: date, total_days: int) -> list[
 
 
 def build_gantt(
-    timeline: list[ConferenceTimeline], today: date, months_ahead: int = 13
+    timeline: list[ConferenceTimeline], today: date, months_ahead: int = TIMELINE_MONTHS
 ) -> tuple[list[TimelineBar], list[MonthMarker], float]:
     """Build Gantt bars for this month and the 12 after it: submitted, accepted or planned conferences.
 

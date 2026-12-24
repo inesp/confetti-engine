@@ -36,6 +36,8 @@ BEFORE_CFP_OPEN = timedelta(days=2)
 BEFORE_CONFERENCE_SCOUT = timedelta(days=180)
 CFP_ESTIMATED_DURATION = timedelta(days=60)
 CFP_BEFORE_CONFERENCE = timedelta(days=180)
+# How many months both charts on /conferences span, counting this one. Shared, so their dates line up.
+TIMELINE_MONTHS = 13
 # Attendee counts where the next little person appears: small, medium, large, huge.
 CONFERENCE_SIZE_STEPS = (400, 1000, 2500)
 # How close to an accepted conference an unbooked flight or hotel starts showing up on the home page.

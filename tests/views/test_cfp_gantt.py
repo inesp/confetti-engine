@@ -4,7 +4,7 @@ from freezegun import freeze_time
 
 from confetti.conference_view import build_timeline
 from confetti.models import Cfp, Conference, TalkEntry, TalkStatus, YearEntry
-from confetti.views.timeline import CfpBarStatus, build_cfp_gantt
+from confetti.views.timeline import CfpBarStatus, build_cfp_gantt, build_gantt
 
 TODAY = date(2026, 7, 9)
 
@@ -191,8 +191,15 @@ def test_window_that_closed_earlier_this_month_is_excluded():
 @freeze_time("2026-07-09")
 def test_today_line_sits_after_the_start_of_the_month():
     _, _, result = build_cfp_gantt(build_timeline([]), TODAY)
-    # Chart runs 1 Jul 2026 to 1 Apr 2027 (274 days); 9 Jul is 8 days in.
-    assert result == 8 / 274 * 100
+    # Chart runs 1 Jul 2026 to 1 Aug 2027 (396 days); 9 Jul is 8 days in.
+    assert result == 8 / 396 * 100
+
+
+@freeze_time("2026-07-09")
+def test_axis_lines_up_with_the_conference_timeline():
+    _, *result = build_cfp_gantt([], TODAY)
+    _, *conference_axis = build_gantt([], TODAY)
+    assert result == conference_axis
 
 
 @freeze_time("2026-07-09")
