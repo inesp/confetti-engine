@@ -10,6 +10,7 @@ from ruamel.yaml import YAML
 from confetti.models import Booking
 from confetti.models import Conference
 from confetti.models import Cost
+from confetti.models import Trip
 
 _yaml = YAML()
 _yaml.preserve_quotes = True
@@ -174,6 +175,17 @@ def update_year_skip(conf: Conference, year: int, skip: bool) -> None:
             year_data.pop("skip", None)
 
 
+def update_ignore_trip_times(conf: Conference, year: int, ignore: bool) -> None:
+    """Stop (or start again) asking for the missing trip times of a conference year."""
+    with _edit_year(conf, year) as year_data:
+        if year_data is None:
+            return
+        if ignore:
+            _set_after(year_data, "ignore_trip_times", True, after="trip" if "trip" in year_data else "travel")
+        else:
+            year_data.pop("ignore_trip_times", None)
+
+
 def update_year_planned(conf: Conference, year: int, planned: bool) -> None:
     """Mark (or unmark) a conference year as one I mean to apply to once the CFP opens."""
     with _edit_year(conf, year) as year_data:
@@ -325,6 +337,18 @@ def update_travel(conf: Conference, year: int, bookings: dict[str, Booking]) -> 
                 fields["note"] = booking.note
             travel[item] = fields
         _set_after(year_data, "travel", travel, after="cost")
+
+
+def update_trip(conf: Conference, year: int, trip: Trip) -> None:
+    """Write when I left and got back, right after travel. An empty trip is removed."""
+    with _edit_year(conf, year) as year_data:
+        if year_data is None:
+            return
+        fields = trip.model_dump(exclude_none=True, exclude_defaults=True)
+        if fields:
+            _set_after(year_data, "trip", fields, after="travel")
+        else:
+            year_data.pop("trip", None)
 
 
 def update_skip(conf: Conference, skip: bool) -> None:

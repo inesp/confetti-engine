@@ -1,0 +1,169 @@
+{% macro time_input(name, value, label) %}
+<label class="flex items-center gap-2 text-gray-500">{{ label }}
+  <input type="datetime-local" name="{{ name }}" value="{{ value.strftime('%Y-%m-%dT%H:%M') if value else '' }}"
+    class="px-2 py-1 border border-gray-300 rounded text-gray-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+</label>
+{% endmacro %}
+
+{% macro drive_input(name, value, default, label) %}
+<label class="flex items-center gap-2 text-gray-500">{{ label }}
+  <input type="number" name="{{ name }}" min="0" value="{{ value if value is not none else default }}"
+    class="w-20 px-2 py-1 border border-gray-300 rounded text-gray-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"> min
+</label>
+{% endmacro %}
+
+{% macro car_input(way, my_car, km, default_km) %}
+<label class="flex items-center gap-1.5 text-gray-500 cursor-pointer">
+  <input type="checkbox" name="my_car_{{ way }}" value="true" {% if my_car is none or my_car %}checked{% endif %}> with my car
+</label>
+<label class="flex items-center gap-2 text-gray-500">
+  {% set shown_km = km if my_car else default_km %}
+  <input type="number" name="km_{{ way }}" min="0" step="any" value="{{ '%g' | format(shown_km) if shown_km else '' }}"
+    class="w-20 px-2 py-1 border border-gray-300 rounded text-gray-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"> km
+</label>
+{% endmacro %}
+
+{% macro meal_input(meals, count) %}
+<label class="flex items-center gap-2 text-gray-500">{{ meals }}
+  <input type="number" name="free_{{ meals }}" min="0" value="{{ count or 0 }}"
+    class="w-16 px-2 py-1 border border-gray-300 rounded text-gray-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+</label>
+{% endmacro %}
+
+{% macro drive_text(minutes, default) -%}
+{% set shown = default if minutes is none else minutes %}{% if shown %}, 🚗 {{ shown }} min drive{% endif %}
+{%- endmacro %}
+
+{% macro vehicle(station, minutes) %}{{ "🚗" if minutes == 0 and not station else "🚆" }}{% endmacro %}
+
+{% macro waiting_text(trip) -%}
+{% set minutes = trip.waiting_minutes %}{% if minutes %}, {% if minutes % 60 %}{{ minutes }} min{% else %}{{ minutes // 60 }}h{% endif %} before at the {{ "airport" if trip.is_flight else "station" }}{% endif %}
+{%- endmacro %}
+
+{% macro place_input(name, station, is_flight, minutes, travel_defaults, airport_name, label) %}
+{% set selected = station or ("airport" if is_flight else "car" if minutes == 0 else "other") %}
+<label class="flex items-center gap-2 text-gray-500">{{ label }}
+  <select name="{{ name }}" class="px-2 py-1 border border-gray-300 rounded text-gray-700 font-semibold">
+    {{ place_option("airport", airport_name, travel_defaults.airport, selected) }}
+    {% for station_name, place in travel_defaults.stations.items() %}{{ place_option(station_name, station_name, place, selected) }}{% endfor %}
+    {% if station and station not in travel_defaults.stations %}<option value="{{ station }}" selected>{{ station }}</option>{% endif %}
+    <option value="car" data-minutes="0" data-km="" data-before="0" {% if selected == "car" %}selected{% endif %}>nowhere, by car all the way</option>
+    <option value="other" {% if selected == "other" %}selected{% endif %}>somewhere else</option>
+  </select>
+</label>
+{% endmacro %}
+
+{% macro place_option(value, label, place, selected) %}
+<option value="{{ value }}" data-minutes="{{ place.drive_minutes }}" data-km="{{ '%g' | format(place.km) if place.km else '' }}" data-before="{{ place.minutes_before }}" {% if value == selected %}selected{% endif %}>{{ label }}</option>
+{% endmacro %}
+
+{% macro trip_form(conf, year_entry, year, travel_defaults, airport_name, missing) %}
+{% set airport = travel_defaults.airport %}
+{% set trip = year_entry.trip %}
+<form data-trip-form method="POST" action="{{ url_for('conferences.update_trip_route', conf_name=conf.name) }}" class="mt-5 pt-5 border-t border-gray-100 space-y-2">
+  <input type="hidden" name="year" value="{{ year }}">
+  <h4 class="font-semibold text-gray-900">Time</h4>
+  {% if missing %}
+  <div class="flex items-center gap-2 bg-amber-100 border border-amber-300 text-amber-900 rounded px-3 py-2">
+    <span>⚠️</span>
+    <span>The conference is over. {{ missing }}. For a train or a car, untick "is a flight".</span>
+    <button type="submit" name="ignore" value="true" form="ignore-trip-times-{{ year }}"
+      class="ml-auto flex-shrink-0 px-3 py-1 bg-white text-amber-900 border border-amber-300 rounded hover:bg-amber-50">Ignore</button>
+  </div>
+  {% elif year_entry.ignore_trip_times %}
+  <div class="flex items-center gap-2 text-gray-400">
+    <span>Missing times are ignored.</span>
+    <button type="submit" name="ignore" value="false" form="ignore-trip-times-{{ year }}" class="text-blue-600 hover:underline">Undo</button>
+  </div>
+  {% endif %}
+  <div class="flex flex-wrap items-center gap-2">
+  <label class="flex items-center gap-2 text-gray-500">
+    <span class="w-20 text-gray-600">Vacation</span>
+    <input type="number" name="vacation_days" value="{{ year_entry.vacation_days }}" min="0" max="30"
+      class="w-20 px-2 py-1 border border-gray-300 rounded text-gray-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"> days
+  </label>
+  {% if year_entry.days_away %}
+  <span class="text-gray-600">· <span class="font-semibold">{{ year_entry.days_away }} days</span> · <span class="font-semibold">{{ year_entry.days_away - 1 }} nights</span> · {{ year_entry.conference_days }} conference days</span>
+  {% endif %}
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="w-20 text-gray-600">🕐 Trip</span>
+    {{ time_input("flight_out", trip.flight_out if trip else none, "leaves") }}
+    {{ time_input("flight_home", trip.flight_home if trip else none, "arrives back") }}
+    <input type="hidden" name="is_flight" value="false">
+    <label class="flex items-center gap-1.5 text-gray-500 cursor-pointer">
+      <input type="checkbox" name="is_flight" value="true" {% if not trip or trip.is_flight %}checked{% endif %}> is a flight
+    </label>
+    {% set trip_day = (trip.start if trip else none) or year_entry.conference_start %}
+    {% if trip_day %}
+    <a href="https://calendar.google.com/calendar/r/week/{{ trip_day.year }}/{{ trip_day.month }}/{{ trip_day.day }}" target="_blank" rel="noopener" class="text-blue-600 hover:underline" title="Open that week in Google Calendar">📅 Open calendar</a>
+    {% endif %}
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="w-20 text-gray-600">🚗 Drive</span>
+    {{ place_input("station_there", trip.station_there if trip else none, trip.is_flight if trip else true, trip.drive_there_minutes if trip else none, travel_defaults, airport_name, "to") }}
+    {{ drive_input("drive_there_minutes", trip.drive_there_minutes if trip else none, airport.drive_minutes, "") }}
+    {{ car_input("there", trip.my_car_there if trip else none, trip.km_there if trip else none, airport.km) }}
+    <label class="flex items-center gap-2 text-gray-500">be there
+      <input type="number" name="minutes_before" min="0" value="{{ trip.waiting_minutes if trip else airport.minutes_before }}"
+        class="w-20 px-2 py-1 border border-gray-300 rounded text-gray-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"> min before
+    </label>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="w-20"></span>
+    {{ place_input("station_home", trip.station_home if trip else none, trip.is_flight if trip else true, trip.drive_home_minutes if trip else none, travel_defaults, airport_name, "back from") }}
+    {{ drive_input("drive_home_minutes", trip.drive_home_minutes if trip else none, airport.drive_minutes, "") }}
+    {{ car_input("home", trip.my_car_home if trip else none, trip.km_home if trip else none, airport.km) }}
+    {% if trip and trip.car_km_missing %}<span class="text-amber-700 font-semibold">⚠️ add the km, or the car doesn't count</span>
+    {% elif trip and trip.car_unanswered %}<span class="text-amber-700">press Save to count the car</span>{% endif %}
+  </div>
+  {% if config.TRIP_NOTE %}
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="w-20 text-gray-600">🍽️ Meals</span>
+    {{ meal_input("breakfasts", trip.free_breakfasts if trip else none) }}
+    {{ meal_input("lunches", trip.free_lunches if trip else none) }}
+    {{ meal_input("dinners", trip.free_dinners if trip else none) }}
+    <span class="text-gray-400">how many I got for free</span>
+  </div>
+  {% endif %}
+  <div class="flex items-center gap-2 pt-1">
+    <span class="w-20"></span>
+    <button type="submit" class="px-3 py-1 bg-gray-800 text-white rounded hover:bg-gray-700">Save</button>
+    <button type="submit" formaction="{{ url_for('conferences.find_flights_route', conf_name=conf.name) }}" class="px-3 py-1 bg-emerald-100 text-emerald-900 border border-emerald-300 rounded hover:bg-emerald-200">✈️ Get flights or trains from calendar</button>
+  </div>
+  {% set note = config.TRIP_NOTE(conf, year) if config.TRIP_NOTE else none %}
+  {% if note or (trip and (trip.start or trip.end)) %}
+  <div data-trip-summary class="pt-2 grid grid-cols-[auto_auto_1fr] gap-x-4 gap-y-1 items-baseline">
+    {% if trip and trip.start %}
+    <span class="text-orange-600 font-semibold">Left home</span>
+    <span class="text-orange-600 font-semibold text-right tabular-nums">{{ trip.start.strftime('%a %d.%m.%Y %H:%M') }}</span>
+    <span class="text-gray-500">{{ "✈️" if trip.is_flight else vehicle(trip.station_there, trip.drive_there_minutes) }} {% if trip.station_there %}{{ trip.station_there }} {% endif %}{{ trip.flight_out.strftime('%H:%M') }}{{ waiting_text(trip) }}{{ drive_text(trip.drive_there_minutes, airport.drive_minutes) }}</span>
+    {% endif %}
+    {% if trip and trip.end %}
+    <span class="text-blue-700 font-semibold">Back home</span>
+    <span class="text-blue-700 font-semibold text-right tabular-nums">{{ trip.end.strftime('%a %d.%m.%Y %H:%M') }}</span>
+    <span class="text-gray-500">{{ "🛬" if trip.is_flight else vehicle(trip.station_home, trip.drive_home_minutes) }} {% if trip.station_home %}{{ trip.station_home }} {% endif %}{{ trip.flight_home.strftime('%H:%M') }}{{ drive_text(trip.drive_home_minutes, airport.drive_minutes) }}</span>
+    {% endif %}
+    {% if trip and trip.time_away %}
+    <span class="bg-gray-100 text-gray-800 font-bold px-2 rounded">Away</span>
+    <span class="text-gray-800 font-bold text-right tabular-nums">{{ trip.time_away }}</span>
+    <span class="text-gray-800 font-semibold">{% if note and note.counts_as %}→ {{ note.counts_as }}{% endif %}</span>
+    {% endif %}
+    {% if note %}
+    {% for part in note.parts %}
+    <span class="text-green-700">{{ part.label }}</span>
+    <span class="text-green-700 text-right tabular-nums">{{ part.value }}</span>
+    <span class="text-gray-500">{{ part.detail }}</span>
+    {% endfor %}
+    <span class="text-green-700 font-semibold">{{ note.label }}</span>
+    <span class="text-green-700 font-semibold text-right tabular-nums{% if note.parts %} border-t border-green-700{% endif %}">{{ note.value }}</span>
+    <span class="text-gray-500">{{ note.detail }}</span>
+    {% endif %}
+  </div>
+  {% endif %}
+</form>
+{# Its own form, so Enter in a field above saves instead of ignoring. #}
+<form id="ignore-trip-times-{{ year }}" method="POST" action="{{ url_for('conferences.ignore_trip_times_route', conf_name=conf.name) }}">
+  <input type="hidden" name="year" value="{{ year }}">
+</form>
+{% endmacro %}

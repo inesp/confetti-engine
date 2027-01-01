@@ -1,28 +1,39 @@
+import logging
 from datetime import date
 from datetime import datetime
 
+import requests
 import werkzeug
 
 from flask import Blueprint
 from flask import redirect
 from flask import render_template
 from flask import request
+from flask import session
 from flask import url_for
 
+from confetti import google
 from confetti.conference_view import KanbanColumn
 from confetti.conference_view import Urgency
 from confetti.conference_view import best_year
 from confetti.conference_view import build_detail_nav
 from confetti.conference_view import build_timeline
 from confetti.constants import BEFORE_CFP_OPEN
+from confetti.date_utils import parse_month_day
 from confetti.models import Booker
 from confetti.models import Booking
 from confetti.models import BookingStatus
+from confetti.models import Conference
 from confetti.models import Cost
 from confetti.models import TalkStatus
+from confetti.models import Trip
+from confetti.trip_flights import fill_in_flights
+from confetti.constants import HOME_AIRPORT_CITY
+from confetti.travel_defaults import load_travel_defaults
 from confetti.views.timeline import build_cfp_gantt
 from confetti.views.timeline import build_gantt
 from confetti.views.timeline import build_yearly_dot_timeline
+from confetti.views.travel import missing_trip_times
 from confetti.yaml.yaml_parser import load_and_validate_conferences
 from confetti.views.talk_stats import save_talk_stats
 from confetti.yaml.yaml_parser import load_talks
@@ -30,6 +41,7 @@ from confetti.yaml.yaml_updater import update_cfp_url
 from confetti.yaml.yaml_updater import update_cfp_window
 from confetti.yaml.yaml_updater import update_difficulty
 from confetti.yaml.yaml_updater import update_favorite
+from confetti.yaml.yaml_updater import update_ignore_trip_times
 from confetti.yaml.yaml_updater import update_cost
 from confetti.yaml.yaml_updater import update_skip
 from confetti.yaml.yaml_updater import update_year_planned
@@ -40,7 +52,10 @@ from confetti.yaml.yaml_updater import update_talk_status
 from confetti.yaml.yaml_updater import update_talk_time
 from confetti.yaml.yaml_updater import update_talk_title
 from confetti.yaml.yaml_updater import update_travel
+from confetti.yaml.yaml_updater import update_trip
 from confetti.yaml.yaml_updater import update_vacation_days
+
+logger = logging.getLogger(__name__)
 
 conferences_bp = Blueprint("conferences", __name__)
 
@@ -192,6 +207,11 @@ def detail(conf_name: str) -> str | werkzeug.Response:
         talk_statuses=list(TalkStatus),
         bookers=list(Booker),
         booking_statuses=list(BookingStatus),
+        travel_defaults=load_travel_defaults(),
+        airport_name=f"{HOME_AIRPORT_CITY} airport",
+        missing_trip_times=missing_trip_times,
+        day_month=_day_month,
+        flights_message=session.pop("flights_message", None),
         all_talks=load_talks(),
         prev_conf=prev_conf,
         next_conf=next_conf,
@@ -298,19 +318,6 @@ def update_skip_route(conf_name: str) -> werkzeug.Response:
     return redirect(url_for("conferences.detail", conf_name=conf_name))
 
 
-@conferences_bp.route("/conferences/<conf_name>/update-vacation-days", methods=["POST"])
-def update_vacation_days_route(conf_name: str) -> werkzeug.Response:
-    year = int(request.form["year"])
-    days = int(request.form["vacation_days"])
-
-    conferences, _ = load_and_validate_conferences()
-    conf = next((c for c in conferences if c.name == conf_name), None)
-    if conf:
-        update_vacation_days(conf, year, days)
-
-    return redirect(url_for("conferences.detail", conf_name=conf_name))
-
-
 @conferences_bp.route("/conferences/<conf_name>/update-travel-cost", methods=["POST"])
 def update_travel_cost_route(conf_name: str) -> werkzeug.Response:
     """Flight and hotel each carry who books, whose move it is, and the price; one form saves them all."""
@@ -349,6 +356,138 @@ def update_travel_cost_route(conf_name: str) -> werkzeug.Response:
     if conf:
         update_cost(conf, year, cost)
         update_travel(conf, year, bookings)
+
+    return redirect(url_for("conferences.detail", conf_name=conf_name))
+
+
+def _trip_from_form() -> Trip:
+    airport = load_travel_defaults().airport
+    # A hidden "false" is always sent, the ticked box adds "true" after it.
+    is_flight = (request.form.getlist("is_flight") or ["true"])[-1] == "true"
+
+    def _parse_time(name: str) -> datetime | None:
+        value = request.form.get(name, "").strip()
+        return datetime.fromisoformat(value) if value else None
+
+    def _parse_drive(name: str) -> int | None:
+        minutes = request.form.get(name, type=int)
+        return None if minutes == airport.drive_minutes else minutes
+
+    def _parse_minutes_before() -> int | None:
+        """The airport's time stays in the form when I untick "is a flight", so for a train it isn't an answer."""
+        minutes = request.form.get("minutes_before", type=int)
+        usual = (airport.minutes_before,) if is_flight else (airport.minutes_before, 0)
+        return None if minutes in usual else minutes
+
+    def _parse_my_car(way: str) -> bool | None:
+        """An unchecked box isn't sent at all, but its km field is, so that tells "no" from "not asked"."""
+        return request.form.get(f"my_car_{way}") == "true" if f"km_{way}" in request.form else None
+
+    def _parse_station(name: str) -> str | None:
+        station = request.form.get(name, "")
+        return None if is_flight or station in ("", "airport", "other", "car") else station
+
+    my_car_there = _parse_my_car("there")
+    my_car_home = _parse_my_car("home")
+    return Trip(
+        flight_out=_parse_time("flight_out"),
+        flight_home=_parse_time("flight_home"),
+        is_flight=is_flight,
+        minutes_before=_parse_minutes_before(),
+        station_there=_parse_station("station_there"),
+        station_home=_parse_station("station_home"),
+        drive_there_minutes=_parse_drive("drive_there_minutes"),
+        drive_home_minutes=_parse_drive("drive_home_minutes"),
+        my_car_there=my_car_there,
+        km_there=request.form.get("km_there", type=float) if my_car_there else None,
+        my_car_home=my_car_home,
+        km_home=request.form.get("km_home", type=float) if my_car_home else None,
+        free_breakfasts=request.form.get("free_breakfasts", type=int) or None,
+        free_lunches=request.form.get("free_lunches", type=int) or None,
+        free_dinners=request.form.get("free_dinners", type=int) or None,
+    )
+
+
+def _without_unused_answers(trip: Trip) -> Trip:
+    """Flight and car are checked by default, so without any trip times they say nothing about a real trip."""
+    if trip.start or trip.end:
+        return trip
+    unused = {
+        "is_flight": True,
+        "station_there": None,
+        "station_home": None,
+        "my_car_there": None,
+        "km_there": None,
+        "my_car_home": None,
+        "km_home": None,
+    }
+    return trip.model_copy(update=unused)
+
+
+def _day_month(month_day: str | None) -> str | None:
+    """The presumed dates are stored as "02-28", show them as "28 Feb"."""
+    if month_day is None:
+        return None
+    leap_year = 2028  # so 29 Feb is a date too
+    return date(leap_year, *parse_month_day(month_day)).strftime("%d %b")
+
+
+def _save_vacation_days(conf: Conference, year: int) -> None:
+    days = request.form.get("vacation_days", type=int)
+    entry = conf.years.get(year)
+    if days is not None and entry and days != entry.vacation_days:
+        update_vacation_days(conf, year, days)
+
+
+@conferences_bp.route("/conferences/<conf_name>/update-trip", methods=["POST"])
+def update_trip_route(conf_name: str) -> werkzeug.Response:
+    conferences, _ = load_and_validate_conferences()
+    conf = next((c for c in conferences if c.name == conf_name), None)
+    if conf:
+        year = int(request.form["year"])
+        update_trip(conf, year, _without_unused_answers(_trip_from_form()))
+        _save_vacation_days(conf, year)
+
+    return redirect(url_for("conferences.detail", conf_name=conf_name))
+
+
+@conferences_bp.route("/conferences/<conf_name>/ignore-trip-times", methods=["POST"])
+def ignore_trip_times_route(conf_name: str) -> werkzeug.Response:
+    conferences, _ = load_and_validate_conferences()
+    conf = next((c for c in conferences if c.name == conf_name), None)
+    if conf:
+        update_ignore_trip_times(conf, int(request.form["year"]), request.form.get("ignore") == "true")
+
+    return redirect(url_for("conferences.detail", conf_name=conf_name))
+
+
+@conferences_bp.route("/conferences/<conf_name>/find-flights", methods=["POST"])
+def find_flights_route(conf_name: str) -> werkzeug.Response:
+    """Save what I typed and fill in the empty flight times from my calendar."""
+    year = int(request.form["year"])
+    conferences, _ = load_and_validate_conferences()
+    conf = next((c for c in conferences if c.name == conf_name), None)
+    entry = conf.years.get(year) if conf else None
+    if conf and entry:
+        typed = _trip_from_form()
+        filled = typed
+        if not entry.conference_start:
+            message = "Add the conference dates first, I look for flights around them."
+        else:
+            try:
+                filled = fill_in_flights(typed, entry, load_travel_defaults().airport.km)
+                if filled == typed:
+                    message = "No new flights or trains in the calendar."
+                elif filled.is_flight:
+                    message = "Flights filled in from the calendar."
+                else:
+                    message = "Trains filled in from the calendar, check the drive to the station and its km."
+            except (google.TokenRefreshError, requests.RequestException) as error:
+                logger.warning(f"Could not read flights from the calendar: {error}")
+                message = f"Could not read the calendar. {error}"
+        update_trip(conf, year, _without_unused_answers(filled))
+        _save_vacation_days(conf, year)
+        session["flights_message"] = message
 
     return redirect(url_for("conferences.detail", conf_name=conf_name))
 

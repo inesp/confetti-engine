@@ -3,8 +3,12 @@
 {% from "components/talk_status_select.html" import talk_status_select %}
 {% from "components/keynote_badge.html" import keynote_badge %}
 {% from "components/travel_cost_form.html" import travel_cost_form %}
+{% from "components/trip_form.html" import trip_form %}
 
 {% block content %}
+{% if flights_message %}
+<div class="sticky top-2 z-20 mb-4 bg-blue-50 border border-blue-200 text-blue-800 rounded px-4 py-2">{{ flights_message }}</div>
+{% endif %}
 <div class="mb-4 flex items-center justify-between">
   <a href="{{ url_for('conferences.index') }}" class="text-gray-500 hover:text-gray-700">&larr; Back</a>
   <div class="flex items-center gap-2">
@@ -145,15 +149,15 @@
   <form method="POST" action="{{ url_for('conferences.update_difficulty_route', conf_name=conf.name) }}" class="mt-2 flex items-center gap-4 text-gray-600">
     <label>Longshot</label>
     <label class="flex items-center gap-1.5 cursor-pointer">
-      <input type="radio" name="difficulty" value="" onchange="this.form.submit()" {% if conf.difficulty not in ('hard', 'longshot') %}checked{% endif %}>
+      <input type="radio" name="difficulty" value="" onchange="this.form.requestSubmit()" {% if conf.difficulty not in ('hard', 'longshot') %}checked{% endif %}>
       Not a longshot
     </label>
     <label class="flex items-center gap-1.5 cursor-pointer">
-      <input type="radio" name="difficulty" value="hard" onchange="this.form.submit()" {% if conf.difficulty == 'hard' %}checked{% endif %}>
+      <input type="radio" name="difficulty" value="hard" onchange="this.form.requestSubmit()" {% if conf.difficulty == 'hard' %}checked{% endif %}>
       Small longshot
     </label>
     <label class="flex items-center gap-1.5 cursor-pointer">
-      <input type="radio" name="difficulty" value="longshot" onchange="this.form.submit()" {% if conf.difficulty == 'longshot' %}checked{% endif %}>
+      <input type="radio" name="difficulty" value="longshot" onchange="this.form.requestSubmit()" {% if conf.difficulty == 'longshot' %}checked{% endif %}>
       Big longshot
     </label>
   </form>
@@ -200,7 +204,7 @@
         <input type="hidden" name="year" value="{{ year }}">
         <input type="hidden" name="talk_id" value="{{ talk.talk }}">
         <label class="inline-flex items-center gap-1.5 cursor-pointer text-gray-400">
-          <input type="checkbox" name="keynote" value="true" onchange="this.form.submit()" {% if talk.keynote %}checked{% endif %}>
+          <input type="checkbox" name="keynote" value="true" onchange="this.form.requestSubmit()" {% if talk.keynote %}checked{% endif %}>
           keynote
         </label>
       </form>
@@ -223,22 +227,14 @@
   </form>
 </div>
 
-{% if year_entry and year_entry.status not in ('rejected', 'withdrawn') %}
+{% if year_entry and year_entry.status == 'accepted' %}
 <!-- Resources -->
 <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
   <h3 class="text-lg font-semibold text-gray-900 mb-4">Resources</h3>
 
-  <!-- Vacation days -->
-  <form method="POST" action="{{ url_for('conferences.update_vacation_days_route', conf_name=conf.name) }}" class="flex items-center gap-2 mb-5">
-    <input type="hidden" name="year" value="{{ year }}">
-    <label class="text-gray-600">Vacation</label>
-    <input type="number" name="vacation_days" value="{{ year_entry.vacation_days }}" min="0" max="30"
-      class="w-20 px-2 py-1 border border-gray-300 rounded text-gray-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
-    <button type="submit" class="px-3 py-1 bg-gray-100 text-gray-700 rounded border border-gray-300 hover:bg-gray-200">Save</button>
-  </form>
-
   <!-- Travel & cost -->
   {{ travel_cost_form(year_entry, year, conf.name, bookers, booking_statuses) }}
+  {{ trip_form(conf, year_entry, year, travel_defaults, airport_name, missing_trip_times(year_entry, today)) }}
 </div>
 {% else %}
 <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
@@ -270,16 +266,14 @@
 </div>
 {% endif %}
 
-<!-- Past talks -->
+<!-- Previous years, one block each -->
 {% set other_years = conf.years.items() | selectattr('0', 'ne', year) | list | sort(attribute='0', reverse=true) %}
-{% set has_other_talks = other_years | selectattr('1') | selectattr('1.talks') | list %}
-{% if has_other_talks %}
-<div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
-  <h3 class="text-lg font-semibold text-gray-900 mb-3">Previous years</h3>
   {% for other_year, other_entry in other_years if other_entry and other_entry.talks %}
-  <div class="{% if not loop.first %}mt-3 pt-3 border-t border-gray-100{% endif %}">
-    <div class="flex items-center gap-3">
-      <span class="font-medium text-gray-700">{{ other_year }}</span>
+  <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
+    <details data-year="{{ other_year }}">
+    <summary class="cursor-pointer">
+    <div class="inline-flex flex-wrap items-center gap-3">
+      <span class="text-lg font-semibold text-gray-900">{{ other_year }}</span>
       {% if other_entry.conference_start %}
       <span class="text-gray-400">{{ other_entry.conference_start.strftime('%a %d %b') }}{% if other_entry.conference_end and other_entry.conference_end != other_entry.conference_start %} - {{ other_entry.conference_end.strftime('%a %d %b') }}{% endif %}</span>
       {% endif %}
@@ -288,7 +282,10 @@
       <span class="text-orange-500">{{ "{:,.0f}".format(other_entry.money.total) }}&euro;</span>
       {% if other_entry.cost.covered %}<span class="text-green-600">{{ "{:,.0f}".format(other_entry.cost.covered) }}&euro; covered</span>{% endif %}
       {% endif %}
+      {% set missing = missing_trip_times(other_entry, today) %}
+      {% if missing %}<span class="text-amber-700">⚠️ {{ missing }}</span>{% endif %}
     </div>
+    </summary>
     {% for talk in other_entry.talks %}
     <div class="flex items-center gap-2 mt-1 ml-4">
       <span class="w-2 h-2 rounded-full flex-shrink-0
@@ -304,15 +301,15 @@
       <span class="{% if talk.status == 'accepted' %}text-green-600{% else %}text-gray-400{% endif %}">{{ talk.status }}</span>
     </div>
     {% endfor %}
-    {% if other_entry.status and other_entry.status not in ('rejected', 'withdrawn') %}
+    {% if other_entry.status == 'accepted' %}
     <div class="mt-3 ml-4">
       {{ travel_cost_form(other_entry, other_year, conf.name, bookers, booking_statuses) }}
+      {{ trip_form(conf, other_entry, other_year, travel_defaults, airport_name, missing_trip_times(other_entry, today)) }}
     </div>
     {% endif %}
+    </details>
   </div>
   {% endfor %}
-</div>
-{% endif %}
 
 {% macro prose(text) %}
 {# Lines starting with "- " render as a list, any other line as its own paragraph #}
@@ -360,11 +357,50 @@
     {% if conf.cfp.url %}<a href="{{ conf.cfp.url }}" target="_blank" class="text-blue-500 hover:underline">{{ conf.cfp.url }}</a>{% endif %}
     {% if conf.cfp.site %}<span>({{ conf.cfp.site }})</span>{% endif %}
     {% if year_entry and (year_entry.cfp_open or year_entry.cfp_close) %}<span>{{ year_entry.cfp_open.strftime('%d %b') if year_entry.cfp_open else '?' }} - {{ year_entry.cfp_close.strftime('%d %b') if year_entry.cfp_close else '?' }}</span>{% endif %}
-    {% if conf.cfp.presumed_open or conf.cfp.presumed_close %}<span class="text-gray-400">presumed {{ conf.cfp.presumed_open or '?' }} to {{ conf.cfp.presumed_close or '?' }}</span>{% endif %}
+    {% if conf.cfp.presumed_open or conf.cfp.presumed_close %}<span class="text-gray-400">presumed {{ day_month(conf.cfp.presumed_open) or '?' }} to {{ day_month(conf.cfp.presumed_close) or '?' }}</span>{% endif %}
     {% if conf.cfp.formats %}<span>{{ conf.cfp.formats }}</span>{% endif %}
     {% if conf.cfp.notes %}<span>{{ conf.cfp.notes }}</span>{% endif %}
   </div>
   {% endif %}
 </div>
 
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Picking a place fills in its drive, km and time before. The way back starts as the same place.
+  document.querySelectorAll('form[data-trip-form]').forEach(function (form) {
+    var fields = form.elements, there = fields.station_there, home = fields.station_home;
+    var flight = form.querySelector('input[type=checkbox][name=is_flight]');
+    function fill(select, minutes, km) {
+      var place = select.selectedOptions[0].dataset;
+      if (place.minutes === undefined) return;
+      minutes.value = place.minutes;
+      km.value = place.km;
+      if (select === there) fields.minutes_before.value = place.before;
+    }
+    function fillBoth() {
+      fill(there, fields.drive_there_minutes, fields.km_there);
+      fill(home, fields.drive_home_minutes, fields.km_home);
+    }
+    there.addEventListener('change', function () {
+      flight.checked = there.value === 'airport';
+      home.value = there.value;
+      fillBoth();
+    });
+    home.addEventListener('change', function () { fill(home, fields.drive_home_minutes, fields.km_home); });
+    flight.addEventListener('change', function () {
+      there.value = home.value = flight.checked ? 'airport' : 'other';
+      if (!flight.checked) fields.minutes_before.value = 0;
+      fillBoth();
+    });
+  });
+
+  // Previous years start collapsed, but one I opened stays open when saving reloads the page.
+  document.querySelectorAll('details[data-year]').forEach(function (details) {
+    var key = 'open-year:' + location.pathname + ':' + details.dataset.year;
+    details.open = sessionStorage.getItem(key) === 'true';
+    details.addEventListener('toggle', function () { sessionStorage.setItem(key, details.open); });
+  });
+</script>
 {% endblock %}

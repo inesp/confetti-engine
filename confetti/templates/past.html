@@ -44,6 +44,10 @@
   </label>
 </div>
 
+{% if flights_message %}
+<div class="sticky top-2 z-20 mb-4 bg-blue-50 border border-blue-200 text-blue-800 rounded px-4 py-2">{{ flights_message }}</div>
+{% endif %}
+
 <!-- Year-by-year timeline -->
 <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
   <h3 class="text-lg font-semibold text-gray-900 mb-4">Timeline</h3>
@@ -60,6 +64,11 @@
         <h4 class="text-lg font-bold text-indigo-600">{{ year }}</h4>
         {% set ys = year_summaries[year] %}
         <span class="text-gray-500">{{ ys.conf_count }} conference{{ 's' if ys.conf_count != 1 }} · {{ ys.vacation_days }} vacation day{{ 's' if ys.vacation_days != 1 }}{% if ys.total > 0 %} · {% call money() %}{{ eur(ys.total) }} total · <span class="relative group/oop cursor-default">{{ eur(ys.out_of_pocket) }} out of pocket<div class="hidden group-hover/oop:block absolute left-0 top-full pt-1 z-10"><div class="bg-gray-800 text-white rounded px-3 py-2 whitespace-nowrap">{% for pc in confs %}{% if pc.cost %}<div>{{ pc.conf.name }}: {{ eur(pc.cost.out_of_pocket) }}</div>{% endif %}{% endfor %}</div></div></span>{% if ys.out_of_pocket_after_promised != ys.out_of_pocket %} now · {{ eur(ys.out_of_pocket_after_promised) }} once promised {% endif %}{% endcall %}{% endif %}{% set upcoming = confs | selectattr('conference_start') | selectattr('conference_start', 'gt', today) | list | length %}{% if upcoming %} · {{ upcoming }} still to come{% endif %}</span>
+        {% set note = config.YEAR_NOTE(confs) if config.YEAR_NOTE else none %}
+        {% if note %}<span class="text-green-700">{{ note }}</span>{% endif %}
+        <form method="POST" action="{{ url_for('past.find_flights', year=year) }}">
+          <button type="submit" class="text-gray-400 hover:text-blue-600" title="Fill in missing flights of {{ year }} from my calendar">✈️ Find flights</button>
+        </form>
       </div>
 
       {% set dots, months = year_dots[year] %}
@@ -129,6 +138,8 @@
               ⚠️ Cost missing
               {% endif %}
               {% endcall %}
+              {% set note = config.TRIP_NOTE(pc.conf, pc.year) if config.TRIP_NOTE else none %}
+              {% if note %}<div title="{{ note.detail }}{% for part in note.parts %}{{ part.label }} {{ part.value }}: {{ part.detail }}{% if not loop.last %} + {% endif %}{% endfor %}">🧾 {{ note.label }} {{ note.value }}</div>{% endif %}
               <div>📅 {{ pc.vacation_days }} vacation day{{ "s" if pc.vacation_days != 1 }}</div>
             </div>
           </div>

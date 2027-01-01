@@ -24,6 +24,9 @@ logging.basicConfig(
 def create_app():
     """Application factory pattern"""
     app = Flask(__name__)
+    # Hooks for your own app. Both may return None to show nothing.
+    app.config["TRIP_NOTE"] = None  # (conference, year) -> TripNote, shown in the trip summary
+    app.config["YEAR_NOTE"] = None  # (that year's past conferences) -> str, shown next to the year on the past page
     app.secret_key = os.environ.get("SECRET_KEY", "confetti-dev-key")
 
     app.register_blueprint(home_bp)
