@@ -4,7 +4,7 @@
   <input type="hidden" name="talk_id" value="{{ talk_id }}">
   <input type="hidden" name="year" value="{{ year }}">
   <input type="hidden" name="from_page" value="{{ from_page }}">
-  <select name="status" onchange="this.form.submit()"
+  <select name="status" onchange="this.form.requestSubmit()"
     class="px-2 py-1 rounded border cursor-pointer
     {% if current_status == 'submitted' %}bg-yellow-100 text-yellow-700 border-yellow-200
     {% elif current_status == 'accepted' %}bg-green-100 text-green-700 border-green-200

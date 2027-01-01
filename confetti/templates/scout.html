@@ -98,6 +98,11 @@
 <script>
   let polling = false;
 
+  // "2027-06-04" -> "04.06.2027", "06-04" -> "04.06."
+  function dayFirst(text) {
+    return text.replace(/^(?:(\d{4})-)?(\d{2})-(\d{2})$/, (_, year, month, day) => `${day}.${month}.${year || ''}`);
+  }
+
   function renderConf(item, showRaw = false) {
     const c = item.conf;
     const cfp = c.cfp || {};
@@ -109,17 +114,17 @@
 
     // Prefer actual dates, fall back to presumed with ~ prefix
     const confStart = latestYear && latestYear.conference_start
-      ? latestYear.conference_start
-      : presumed.conference_start ? '~' + presumed.conference_start : null;
+      ? dayFirst(latestYear.conference_start)
+      : presumed.conference_start ? '~' + dayFirst(presumed.conference_start) : null;
     const confEnd = latestYear && latestYear.conference_end
-      ? latestYear.conference_end
-      : presumed.conference_end ? '~' + presumed.conference_end : null;
+      ? dayFirst(latestYear.conference_end)
+      : presumed.conference_end ? '~' + dayFirst(presumed.conference_end) : null;
     const cfpOpen = latestYear && latestYear.cfp_open
-      ? latestYear.cfp_open
-      : cfp.presumed_open ? '~' + cfp.presumed_open : null;
+      ? dayFirst(latestYear.cfp_open)
+      : cfp.presumed_open ? '~' + dayFirst(cfp.presumed_open) : null;
     const cfpClose = latestYear && latestYear.cfp_close
-      ? latestYear.cfp_close
-      : cfp.presumed_close ? '~' + cfp.presumed_close : null;
+      ? dayFirst(latestYear.cfp_close)
+      : cfp.presumed_close ? '~' + dayFirst(cfp.presumed_close) : null;
 
     const rawHtml = (showRaw && item.raw_response)
       ? `<div class="mt-2"><p class="text-xs font-semibold text-gray-400 uppercase mb-1">Raw response</p><pre class="text-xs text-gray-500 whitespace-pre-wrap bg-gray-50 rounded p-2">${item.raw_response}</pre></div>`

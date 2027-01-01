@@ -6,6 +6,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎊</text></svg>">
   <title>{% block title %}{{ title or "Confetti" }}{% endblock %}</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
   {% block extra_head %}{% endblock %}
 </head>
 
@@ -88,6 +89,37 @@
       });
     })();
   </script>
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
+  <script>
+    // Native date fields follow the browser's language (US: month first). Show day first and 24h everywhere,
+    // while the form still sends the ISO dates the routes expect.
+    if (window.flatpickr) {
+      var dayFirst = { altInput: true, allowInput: true, disableMobile: true, locale: { firstDayOfWeek: 1 } };
+      flatpickr('input[type="date"]', Object.assign({ altFormat: "d.m.Y" }, dayFirst));
+      flatpickr('input[type="datetime-local"]', Object.assign(
+        { altFormat: "d.m.Y H:i", dateFormat: "Y-m-d\\TH:i", enableTime: true, time_24hr: true }, dayFirst));
+      document.querySelectorAll("input.flatpickr-input + input").forEach(function (field) {
+        field.placeholder = "dd.mm.yyyy";
+      });
+    }
+  </script>
   {% block extra_js %}{% endblock %}
+  <script>
+    // Saving reloads the page: go back to where I was instead of the top.
+    (function () {
+      var KEY = 'scroll-after-save';
+      document.addEventListener('submit', function () {
+        sessionStorage.setItem(KEY, JSON.stringify({ path: location.pathname, y: window.scrollY }));
+      });
+      var saved = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+      sessionStorage.removeItem(KEY);
+      if (saved && saved.path === location.pathname) {
+        window.addEventListener('load', function () {
+          // Tailwind builds its styles in the browser, so wait until the page has its final height.
+          requestAnimationFrame(function () { requestAnimationFrame(function () { window.scrollTo(0, saved.y); }); });
+        });
+      }
+    })();
+  </script>
 </body>
 </html>
