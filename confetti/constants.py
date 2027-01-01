@@ -10,6 +10,8 @@ DATA_DIR = Path(_env_data_dir).expanduser() if _env_data_dir else Path(__file__)
 PROJECT_ROOT = DATA_DIR  # backwards-compatible alias
 
 CONFERENCES_DIR = PROJECT_ROOT / "conferences"
+# Drive, km and time before departure for my airport and stations, see travel_defaults.example.yaml.
+TRAVEL_DEFAULTS_FILE = PROJECT_ROOT / "travel_defaults.yaml"
 SKIPPED_FILE = CONFERENCES_DIR / "skipped.yaml"
 SCOUT_LOG = PROJECT_ROOT / "scout_debug.log"
 DISCOVER_LOG = PROJECT_ROOT / "discover_debug.log"
@@ -21,6 +23,7 @@ GOOGLE_TOKEN_FILE = PROJECT_ROOT / "google_token.json"
 GOOGLE_CALENDAR_CONFIG_FILE = PROJECT_ROOT / "google_calendar_config.json"
 # IANA timezone used for calendar events created by the sync.
 CALENDAR_TIMEZONE = os.environ.get("CONFETTI_TIMEZONE", "Europe/Amsterdam")
+MINUTE = timedelta(minutes=1)
 SCOUT_TIMEOUT = timedelta(minutes=5)
 DISCOVER_TIMEOUT = timedelta(minutes=10)
 
@@ -42,3 +45,15 @@ TIMELINE_MONTHS = 13
 CONFERENCE_SIZE_STEPS = (400, 1000, 2500)
 # How close to an accepted conference an unbooked flight or hotel starts showing up on the home page.
 TRAVEL_NAG_WINDOW = timedelta(days=42)
+# How long after a conference its missing flight times keep nagging.
+TRIP_TIMES_NAG_WINDOW = timedelta(days=365)
+# One day to get to a conference, one to get back.
+TRAVEL_DAYS = 2
+# A trip starts at my door, not at the gate: the drive to the home airport plus being there early.
+HOME_AIRPORT_CODE = os.environ.get("CONFETTI_HOME_AIRPORT", "LJU")
+HOME_AIRPORT_CITY = os.environ.get("CONFETTI_HOME_AIRPORT_CITY", "Ljubljana")
+# Used when travel_defaults.yaml says nothing else.
+HOME_TO_AIRPORT = timedelta(minutes=30)
+AT_AIRPORT_BEFORE_FLIGHT = timedelta(hours=2)
+# How far around a conference its flights may be.
+FLIGHT_SEARCH_WINDOW = timedelta(days=4)

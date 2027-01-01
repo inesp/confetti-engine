@@ -52,6 +52,21 @@
            by: me
            status: done
            cost:                   # hotel cost in EUR
+       trip:                        # optional — when I was away; "Find flights" on the past page fills in the flights
+         flight_out: 2027-06-04 10:20   # takes off from the home airport
+         flight_home: 2027-06-07 18:40  # lands back at the home airport
+         drive_there_minutes: 45    # home to the airport, only when it is not the usual 30
+         minutes_before: 60         # at the airport or station, only when it is not the usual
+         drive_home_minutes: 90     # airport to home, may be another airport
+         my_car_there: true         # drove my own car to the airport, so the km count
+         km_there: 25
+         my_car_home: true          # and back home
+         km_home: 25
+         free_lunches: 2            # also free_breakfasts and free_dinners: meals somebody else paid for
+         station_there: Utrecht     # only for trains, a name from travel_defaults.yaml
+         station_home: Utrecht
+         is_flight: false           # only for trains and cars: no 2h at the airport
+       ignore_trip_times: true      # optional — stop asking for missing trip times
        cost:                        # optional — money not tied to one booking, in EUR
          extra:                    # other costs (food, transport, etc.)
          extra_note:               # optional — what the extra was

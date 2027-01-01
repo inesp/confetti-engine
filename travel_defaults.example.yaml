@@ -1,0 +1,13 @@
+# Copy to travel_defaults.yaml in your data folder.
+# From home to the places trips start from, one way.
+# drive_minutes: the drive there, km: for drives with your own car, minutes_before: how long before departure to be there
+airport:
+  drive_minutes: 40
+  km: 25
+  minutes_before: 90
+# Named as the calendar spells them. Only trains from and to these are found.
+stations:
+  Utrecht:
+    drive_minutes: 50
+    km: 60
+    minutes_before: 20

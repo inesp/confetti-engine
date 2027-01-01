@@ -4,6 +4,8 @@ from enum import auto
 from enum import StrEnum
 from pathlib import Path
 
+from typing import NamedTuple
+
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
@@ -12,6 +14,8 @@ from confetti.constants import CFP_BEFORE_CONFERENCE
 from confetti.constants import CFP_ESTIMATED_DURATION
 from confetti.constants import CONFERENCE_SIZE_STEPS
 from confetti.constants import CONFERENCES_DIR
+from confetti.constants import TRAVEL_DAYS
+from confetti.travel_defaults import load_travel_defaults
 from confetti.date_utils import parse_month_day
 
 
@@ -221,6 +225,95 @@ class Travel(BaseModel):
     hotel: Booking | None = None
 
 
+def _drive(minutes: int | None) -> timedelta:
+    return timedelta(minutes=load_travel_defaults().airport.drive_minutes if minutes is None else minutes)
+
+
+class Trip(BaseModel):
+    """When I was away, door to door. Worked out from the flights or trains and the drive to them."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    flight_out: datetime | None = None  # leaves the home airport or station
+    flight_home: datetime | None = None  # arrives back at it
+    is_flight: bool = True  # a train or car needs no time at the airport
+    # The train stations, named as in travel_defaults.yaml. Empty for the airport or somewhere else.
+    station_there: str | None = None
+    station_home: str | None = None
+    # Separate, because I might land at another airport than I left from. Empty means the usual drive to the airport.
+    drive_there_minutes: int | None = None
+    minutes_before: int | None = None  # at the airport or station, empty means the usual
+    drive_home_minutes: int | None = None
+    # Was it my own car? Only then the km count, see car_km. None means I haven't said yet.
+    my_car_there: bool | None = None
+    km_there: float | None = None
+    my_car_home: bool | None = None
+    km_home: float | None = None
+    # Meals somebody else paid for.
+    free_breakfasts: int | None = None
+    free_lunches: int | None = None
+    free_dinners: int | None = None
+
+    @property
+    def car_km(self) -> float:
+        """All km driven with my own car."""
+        there = self.km_there if self.my_car_there else None
+        home = self.km_home if self.my_car_home else None
+        return (there or 0) + (home or 0)
+
+    @property
+    def car_unanswered(self) -> bool:
+        return (self.start is not None and self.my_car_there is None) or (
+            self.end is not None and self.my_car_home is None
+        )
+
+    @property
+    def car_km_missing(self) -> bool:
+        return bool((self.my_car_there and not self.km_there) or (self.my_car_home and not self.km_home))
+
+    @property
+    def waiting_minutes(self) -> int:
+        """How long before departure I'm at the airport or station."""
+        if self.minutes_before is not None:
+            return self.minutes_before
+        return load_travel_defaults().airport.minutes_before if self.is_flight else 0
+
+    @property
+    def start(self) -> datetime | None:
+        if self.flight_out is None:
+            return None
+        return self.flight_out - timedelta(minutes=self.waiting_minutes) - _drive(self.drive_there_minutes)
+
+    @property
+    def end(self) -> datetime | None:
+        if self.flight_home is None:
+            return None
+        return self.flight_home + _drive(self.drive_home_minutes)
+
+    @property
+    def time_away(self) -> str | None:
+        """Door to door, to compare with the calendar, e.g. "3 days 11h 15min (83h 15min)"."""
+        if self.start is None or self.end is None or self.end <= self.start:
+            return None
+        total_hours, minutes = divmod((self.end - self.start) // timedelta(minutes=1), 60)
+        shown_minutes = f" {minutes:02}min" if minutes else ""
+        total = f"{total_hours}h{shown_minutes}"
+        full_days, hours = divmod(total_hours, 24)
+        if not full_days:
+            return total
+        return f"{full_days} day{'s' if full_days != 1 else ''} {hours}h{shown_minutes} ({total})"
+
+
+class TripNote(NamedTuple):
+    """An extra line for the trip summary, from your own app's TRIP_NOTE hook."""
+
+    label: str
+    value: str
+    detail: str = ""
+    counts_as: str = ""  # e.g. "2.5 days", shown next to the time away
+    parts: "tuple[TripNote, ...]" = ()  # what the value is the sum of, listed above it
+
+
 @dataclass
 class RefusedPayment:
     year: int
@@ -264,7 +357,22 @@ class YearEntry(BaseModel):
     talks: list[TalkEntry] = Field(default_factory=list)
     cost: Cost | None = None
     travel: Travel | None = None
+    trip: Trip | None = None
+    ignore_trip_times: bool = False  # I don't want to fill in the trip, so stop asking
     vacation_days: int = 0
+
+    @property
+    def conference_days(self) -> int | None:
+        if self.conference_start is None:
+            return None
+        return ((self.conference_end or self.conference_start) - self.conference_start).days + 1
+
+    @property
+    def days_away(self) -> int | None:
+        """How many days it takes: from the trip once I know it, until then the conference plus getting there and back."""
+        if self.trip and self.trip.flight_out and self.trip.flight_home and self.trip.time_away:
+            return (self.trip.flight_home.date() - self.trip.flight_out.date()).days + 1
+        return self.conference_days + TRAVEL_DAYS if self.conference_days else None
 
     @property
     def has_keynote(self) -> bool:
